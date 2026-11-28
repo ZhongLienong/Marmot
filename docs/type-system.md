@@ -210,6 +210,8 @@ def Wrap = fn<T>(value: T) -> Option<T> => Option::Some(value);
 
 A zero-arity variant has no argument to infer from, so it needs an expected type. An
 annotation on the binding is the usual way to supply one, as `empty_int` does above.
+In a call, an argument can supply that context to a construction in another argument,
+including one written before it.
 
 Inference must resolve every omitted type parameter. If no argument or expected type pins it down, construction fails:
 

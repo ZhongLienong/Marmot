@@ -682,9 +682,9 @@ MarmotCompiler::Optional<CompilerError> TypeChecker::CheckConstraintHolds(const 
 	return MarmotCompiler::None;
 }
 
-MarmotResult::TypeResult TypeChecker::ValidateFunctionConstraints(const CheckingContext& context, const Token& token, const MarmotType::FunctionType& function_type)
+MarmotResult::TypeResult TypeChecker::ValidateFunctionConstraints(const CheckingContext& context, const Token& token, std::span<const MarmotType::ClassConstraint> constraints, std::vector<MarmotType::ClassConstraint>* pending)
 {
-	for (const MarmotType::ClassConstraint& constraint : function_type.m_constraints)
+	for (const MarmotType::ClassConstraint& constraint : constraints)
 	{
 		// An equality constraint is discharged by reduction, not by instance
 		// selection: resolve both sides at the call site and compare them.
@@ -692,6 +692,13 @@ MarmotResult::TypeResult TypeChecker::ValidateFunctionConstraints(const Checking
 		{
 			std::shared_ptr<MarmotType> resolved_equality_lhs = ApplySubstitution(context, constraint.m_equality_lhs);
 			std::shared_ptr<MarmotType> resolved_equality_rhs = ApplySubstitution(context, constraint.m_equality_rhs);
+			if (pending != nullptr && *resolved_equality_lhs != *resolved_equality_rhs
+				&& !resolved_equality_lhs->IsType<MarmotType::TypeVariable>() && !resolved_equality_rhs->IsType<MarmotType::TypeVariable>()
+				&& (!IsDecided(context, resolved_equality_lhs) || !IsDecided(context, resolved_equality_rhs)))
+			{
+				pending->push_back(constraint);
+				continue;
+			}
 			if (MarmotCompiler::Optional<CompilerError> error = DischargeEqualityConstraint(context, token, constraint, resolved_equality_lhs, resolved_equality_rhs))
 			{
 				return MarmotCompiler::Failure(std::move(*error));
@@ -709,6 +716,11 @@ MarmotResult::TypeResult TypeChecker::ValidateFunctionConstraints(const Checking
 		// No instance is picked for a type nothing has decided yet.
 		if (!std::ranges::all_of(resolved_type_args, [this, &context](const std::shared_ptr<MarmotType>& type_arg) { return IsDecided(context, type_arg); }))
 		{
+			if (pending != nullptr)
+			{
+				pending->push_back(constraint);
+				continue;
+			}
 			return MarmotCompiler::Failure(MarmotError::GenerateTypeCheckerErrorWithContext(CompilerErrorCode::TypeUnsatisfiedConstraint, std::format("Call expression type error: could not infer the type this call's {} constraint is on; write the type on the definition that holds the result", constraint.m_class_name), token, m_file_name, m_source_lines));
 		}
 
@@ -1923,7 +1935,7 @@ MarmotResult::TypeResult TypeChecker::CheckInstanceMethod(const CheckingContext&
 		}
 	}
 
-	MarmotResult::TypeResult constraint_result = ValidateFunctionConstraints(context, token, function_type);
+	MarmotResult::TypeResult constraint_result = ValidateFunctionConstraints(context, token, function_type.m_constraints);
 	if (!constraint_result.HasValue())
 	{
 		return constraint_result;
@@ -1957,7 +1969,7 @@ MarmotCompiler::Optional<CompilerError> TypeChecker::CheckDecidedPendingInstance
 		}
 		if (!error.HasValue())
 		{
-			MarmotResult::TypeResult validated = ValidateFunctionConstraints(pending_context, pending.m_token, instance->GetType<MarmotType::FunctionType>());
+			MarmotResult::TypeResult validated = ValidateFunctionConstraints(pending_context, pending.m_token, instance->GetType<MarmotType::FunctionType>().m_constraints);
 			if (!validated.HasValue())
 			{
 				error = std::move(validated.Error());
@@ -1993,7 +2005,7 @@ MarmotResult::TypeResult TypeChecker::UseGenericInstance(const CheckingContext& 
 		m_pending_instances.emplace_back(token, instance, context.m_assumptions, std::string(undecided_message));
 		return instance;
 	}
-	return ValidateFunctionConstraints(context, token, instance->GetType<MarmotType::FunctionType>())
+	return ValidateFunctionConstraints(context, token, instance->GetType<MarmotType::FunctionType>().m_constraints)
 		.Transform([&instance](std::shared_ptr<MarmotType>&&) { return instance; });
 }
 

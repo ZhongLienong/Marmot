@@ -1319,21 +1319,83 @@ MarmotCompiler::Optional<CompilerError> TypeChecker::CheckSpawnArgument(const Ch
 
 MarmotResult::TypeResult TypeChecker::operator()(const CheckingContext& context, MarmotExpression::Call& call)
 {
+	// A nested call's result can carry a constructor's variables out to another
+	// argument of the enclosing call. Check them once that call has unified them.
+	std::vector<PendingConstruction> constructions;
+	CheckingContext call_context = context;
+	if (call_context.m_pending_constructions == nullptr)
+	{
+		call_context.m_pending_constructions = &constructions;
+	}
+
 	const size_t pending = m_pending_instances.size();
-	call.m_primitive = CalledPrimitive(context, call);
-	MarmotResult::TypeResult checked = call.m_primitive == MarmotPrimitive::Spawn ? CheckSpawnCall(context, call) : CheckCall(context, call);
+	call.m_primitive = CalledPrimitive(call_context, call);
+	MarmotResult::TypeResult checked = call.m_primitive == MarmotPrimitive::Spawn ? CheckSpawnCall(call_context, call) : CheckCall(call_context, call);
 	return std::move(checked)
 		.AndThen
 		(
-			[this, pending, &context](std::shared_ptr<MarmotType>&& type) -> MarmotResult::TypeResult
+			[this, pending, &call, &call_context, &constructions](std::shared_ptr<MarmotType>&& type) -> MarmotResult::TypeResult
 			{
-				if (MarmotCompiler::Optional<CompilerError> error = CheckDecidedPendingInstances(context, pending))
+				if (!constructions.empty() && call_context.m_expected_expr_type != nullptr && !IsDecided(call_context, type))
+				{
+					std::shared_ptr<MarmotType> expected = call_context.m_expected_expr_type;
+					MarmotResult::TypeResult unified = Unify(call_context, call.m_paren, type, expected, UnifyDiagnosticMode::ActualExpected);
+					if (!unified.HasValue())
+					{
+						return unified;
+					}
+					type = ApplySubstitution(call_context, type);
+					call.m_type_data = type;
+				}
+				if (MarmotCompiler::Optional<CompilerError> error = CheckDecidedPendingInstances(call_context, pending))
+				{
+					return MarmotCompiler::Failure(std::move(*error));
+				}
+				if (MarmotCompiler::Optional<CompilerError> error = CheckPendingConstructions(call_context, constructions))
 				{
 					return MarmotCompiler::Failure(std::move(*error));
 				}
 				return type;
 			}
 		);
+}
+
+CompilerError TypeChecker::MakeConstructionInferenceError(const Token& token, std::string_view type_name) const
+{
+	return MarmotError::GenerateTypeCheckerErrorWithContext
+	(
+		std::format("Construct expression type error: could not infer all type arguments for '{}'", type_name),
+		token, m_file_name, m_source_lines
+	);
+}
+
+MarmotCompiler::Optional<CompilerError> TypeChecker::CheckPendingConstructions(const CheckingContext& context, const std::vector<PendingConstruction>& constructions)
+{
+	for (const PendingConstruction& construction : constructions)
+	{
+		const CheckingContext site = context.WithAssumptions(construction.m_assumptions);
+		MarmotResult::TypeResult validated = ValidateFunctionConstraints(site, construction.m_token, construction.m_constraints);
+		if (!validated.HasValue())
+		{
+			return std::move(validated.Error());
+		}
+		const std::unordered_set<int> unresolved = CollectTypeVariableIds(ApplySubstitution(site, construction.m_type));
+		if (unresolved.empty())
+		{
+			continue;
+		}
+
+		std::unordered_set<int> enclosing;
+		for (int id : construction.m_enclosing_type_vars)
+		{
+			enclosing.merge(CollectTypeVariableIds(ApplySubstitution(site, MarmotType::MakeTypeVariable(id))));
+		}
+		if (std::ranges::any_of(unresolved, [&](int id) { return !enclosing.contains(id) && !site.m_assumptions->m_rigid_type_vars.contains(id); }))
+		{
+			return MakeConstructionInferenceError(construction.m_token, construction.m_type_name);
+		}
+	}
+	return MarmotCompiler::None;
 }
 
 // The primitive whose declaration a call's callee names. Only a name can name
@@ -1522,11 +1584,8 @@ MarmotResult::TypeResult TypeChecker::CheckCall(const CheckingContext& context, 
 
 				for (size_t idx : std::views::iota(0u, call.m_arguments.size()))
 				{
-					// Each argument is unified against its parameter before the next one is checked, so a
-					// parameter type that an earlier argument decides is already resolved by the time it
-					// becomes the expected type. Deferring every unification to a second pass left the
-					// callee's freshened variables unbound, so `Append(buckets, Slot::Empty())` on
-					// `fn<T>(Array<T>, T) -> Unit` checked the construction against a bare T and rejected it.
+					// Unify each argument before checking the next so earlier arguments can
+					// supply context. A construction can leave variables for later arguments.
 					const CheckingContext argument_context = context.WithExpectedType(function_type.m_param_types[idx]);
 
 					MarmotResult::TypeResult arg_result = Evaluate(argument_context, call.m_arguments[idx]);
@@ -1553,7 +1612,7 @@ MarmotResult::TypeResult TypeChecker::CheckCall(const CheckingContext& context, 
 					}
 				}
 
-				MarmotResult::TypeResult constraint_result = ValidateFunctionConstraints(context, call.m_paren, function_type);
+				MarmotResult::TypeResult constraint_result = ValidateFunctionConstraints(context, call.m_paren, function_type.m_constraints);
 				if (!constraint_result.HasValue())
 				{
 					return constraint_result;
@@ -2066,7 +2125,12 @@ MarmotResult::TypeResult TypeChecker::operator()(const CheckingContext& context,
 		}
 	}
 
-	MarmotResult::TypeResult constraint_result = ValidateFunctionConstraints(context, construct.m_data_name, constructor_type);
+	std::vector<MarmotType::ClassConstraint> pending_constraints;
+	MarmotResult::TypeResult constraint_result = ValidateFunctionConstraints
+	(
+		context, construct.m_data_name, constructor_type.m_constraints,
+		context.m_pending_constructions != nullptr ? &pending_constraints : nullptr
+	);
 	if (!constraint_result.HasValue())
 	{
 		return constraint_result;
@@ -2076,34 +2140,32 @@ MarmotResult::TypeResult TypeChecker::operator()(const CheckingContext& context,
 	// After unifying parameters, type variables have been substituted with concrete types
 	construct.m_type_data = ApplySubstitution(context, constructor_type.m_return_type);
 
+	std::unordered_set<int> enclosing_type_vars;
+	bool needs_inference = false;
 	if (HasTypeVariables(construct.m_type_data))
 	{
-		// Inside a generic definition the declared types have already been freshened, so
-		// `new Bag(xs, t)` in `def MakeBag = fn<T>(xs : Array<T>, t : Int) -> Bag<T>` infers
-		// Bag<T0> for a type variable T0 that stands for T. That is fully inferred, not
-		// ambiguous - the enclosing definition owns T0 and monomorphisation decides it at
-		// each call site. Only a variable that no enclosing definition owns is ambiguous.
-		std::unordered_set<int> enclosing_type_vars = CollectEnclosingTypeVariableIds(context);
-		std::unordered_set<int> unresolved_type_vars = CollectTypeVariableIds(construct.m_type_data);
-
-		bool only_enclosing_type_vars_remain = std::ranges::all_of
+		// The enclosing definition's variables are decided when it is specialized.
+		// Fresh variables can also be decided by other arguments of this call.
+		enclosing_type_vars = CollectEnclosingTypeVariableIds(context);
+		needs_inference = std::ranges::any_of
 		(
-			unresolved_type_vars,
-			[&enclosing_type_vars](int type_var_id) { return enclosing_type_vars.contains(type_var_id); }
+			CollectTypeVariableIds(construct.m_type_data),
+			[&enclosing_type_vars](int id) { return !enclosing_type_vars.contains(id); }
 		);
-
-		if (!only_enclosing_type_vars_remain)
-		{
-			return MarmotCompiler::Failure(
-				MarmotError::GenerateTypeCheckerErrorWithContext
-				(
-					std::format("Construct expression type error: could not infer all type arguments for '{}'", actual_type_name),
-					construct.m_data_name,
-					m_file_name,
-					m_source_lines
-				)
-			);
-		}
+	}
+	if (needs_inference && context.m_pending_constructions == nullptr)
+	{
+		return MarmotCompiler::Failure(MakeConstructionInferenceError(construct.m_data_name, actual_type_name));
+	}
+	if (needs_inference || !pending_constraints.empty())
+	{
+		context.m_pending_constructions->push_back
+		(
+			{
+				construct.m_data_name, std::move(actual_type_name), construct.m_type_data,
+				context.m_assumptions, std::move(enclosing_type_vars), std::move(pending_constraints)
+			}
+		);
 	}
 
 	// Mark as generic instantiation if this was a generic struct/union

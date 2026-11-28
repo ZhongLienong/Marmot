@@ -2,6 +2,7 @@
 
 #include <array>
 #include <functional>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -78,12 +79,23 @@ private:
 		std::vector<LexicalFunctionId> m_defining_generic_functions;
 	};
 
+	struct PendingConstruction
+	{
+		Token m_token;
+		std::string m_type_name;
+		std::shared_ptr<MarmotType> m_type;
+		std::shared_ptr<const CheckingAssumptions> m_assumptions;
+		std::unordered_set<int> m_enclosing_type_vars;
+		std::vector<MarmotType::ClassConstraint> m_constraints;
+	};
+
 	struct CheckingContext
 	{
 		TypeScope* m_scope;
 		std::shared_ptr<MarmotType> m_expected_expr_type;
 		std::shared_ptr<MarmotType> m_expected_return_type;
 		std::shared_ptr<const CheckingAssumptions> m_assumptions;
+		std::vector<PendingConstruction>* m_pending_constructions = nullptr;
 
 		explicit CheckingContext(TypeScope& scope);
 		CheckingContext WithScope(TypeScope& scope) const;
@@ -302,6 +314,9 @@ private:
 
 	void CheckCallTypeDecided(const MarmotExpression::Call& call);
 
+	CompilerError MakeConstructionInferenceError(const Token& token, std::string_view type_name) const;
+	MarmotCompiler::Optional<CompilerError> CheckPendingConstructions(const CheckingContext& context, const std::vector<PendingConstruction>& constructions);
+
 	bool OccursCheck(const CheckingContext& context, int var_id, const std::shared_ptr<MarmotType>& type);
 
 	struct OccursCheckState;
@@ -337,7 +352,7 @@ private:
 
 	bool IsSatisfiedByActiveConstraint(const CheckingContext& context, const MarmotType::ClassConstraint& resolved_constraint);
 
-	MarmotResult::TypeResult ValidateFunctionConstraints(const CheckingContext& context, const Token& token, const MarmotType::FunctionType& function_type);
+	MarmotResult::TypeResult ValidateFunctionConstraints(const CheckingContext& context, const Token& token, std::span<const MarmotType::ClassConstraint> constraints, std::vector<MarmotType::ClassConstraint>* pending = nullptr);
 	// Checks the constraints of each instance pending since `from` whose types
 	// are decided, and keeps the rest for an enclosing call.
 	MarmotCompiler::Optional<CompilerError> CheckDecidedPendingInstances(const CheckingContext& context, size_t from);

@@ -1,21 +1,7 @@
 module GenericConstructionInCallArgument
-// A generic construction passed as a call argument infers its type arguments from the
-// callee's parameter types; the language has no form for stating them explicitly.
-//
-// The callee's type parameters are freshened at the call site, so the parameter type an
-// argument is checked against is only decided once an earlier argument has been unified
-// against its own parameter. Each argument is therefore unified before the next one is
-// checked - see TypeChecker::operator()(MarmotExpression::Call&). Deferring every
-// unification to a second pass left `Slot::Empty()` below checked against a bare type
-// variable, which the Construct visitor rightly rejects as uninferred.
-//
-// This is the shape the prelude's bucket tables use - MarmotPrelude/Collections/Map.mmt
-// and Set.mmt both append a fresh empty slot to an array of slots.
-//
-// A construction that nothing decides is still an error, and a later argument does not
-// decide an earlier one - see
-// test/generics/failure/constructor_inference_unowned_type_var.mmt and
-// test/generics/failure/constructor_inference_from_later_argument.mmt.
+// The prelude's bucket tables pass a typed array followed by a construction
+// that needs its element type. See constructor_inference_from_later_argument.mmt
+// for the reverse order.
 
 import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/ArrayUtil.mmt", }
 
