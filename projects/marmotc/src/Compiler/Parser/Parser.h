@@ -694,10 +694,6 @@ private:
 
 	MarmotResult::ExpressionResult ParsePrimary();
 
-	// `1e300` lexes as the number 1 and the name e300; say that a number has no exponent
-	// form rather than asking for the comma the parser would otherwise want.
-	MarmotResult::ExpressionResult RejectExponent(std::unique_ptr<MarmotExpression>&& literal);
-
 	MarmotResult::ExpressionResult ParseLogicalAnd();
 
 	MarmotResult::ExpressionResult ParseLogicalOr();

@@ -126,6 +126,26 @@ TEST_CASE("Lexer tokenizes literal variants and decodes string escapes", "[lexer
 	CHECK(tokens[12].m_lexeme == "line\n\t\"\\q");
 }
 
+TEST_CASE("Lexer distinguishes decimal exponents from neighboring tokens", "[lexer]")
+{
+	const MarmotResult::Result<MarmotTest::LexedSnippet> lexed =
+		MarmotTest::LexSnippet("1e-6 3.5E+2.field 1..2 0x1e2 1else 2e+");
+	REQUIRE(lexed.HasValue());
+	const TokenStream& tokens = lexed->m_tokens;
+	REQUIRE(MarmotTest::CollectTokenNames(tokens) == std::vector<Token::Name>
+	{
+		Token::Name::FLOAT_LITERAL,
+		Token::Name::FLOAT_LITERAL, Token::Name::SINGLE_DOT, Token::Name::IDENTIFIER_LITERAL,
+		Token::Name::INTEGER_LITERAL, Token::Name::DOUBLE_DOT, Token::Name::INTEGER_LITERAL,
+		Token::Name::INTEGER_LITERAL,
+		Token::Name::INTEGER_LITERAL, Token::Name::ELSE,
+		Token::Name::INTEGER_LITERAL, Token::Name::IDENTIFIER_LITERAL, Token::Name::SINGLE_PLUS
+	});
+	CHECK(tokens[0].m_lexeme == "1e-6");
+	CHECK(tokens[1].m_lexeme == "3.5E+2");
+	CHECK(tokens[7].m_lexeme == "0x1e2");
+}
+
 TEST_CASE("Text escapes preserve bytes and reject malformed sequences", "[lexer]")
 {
 	const MarmotResult::Result<MarmotTest::LexedSnippet> escaped =

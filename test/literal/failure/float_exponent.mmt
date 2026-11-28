@@ -1,8 +1,8 @@
 module FloatExponent
 import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
 
-// A number has no exponent form. `2.5e-3` read as the number 2.5 followed by the
-// name e, and the parser asked for a comma.
+// An exponent must be part of the literal, with no whitespace before its marker.
+// Here e is a separate identifier.
 
 def small = 2.5 e - 3;
 IO::PrintLine(small as Text);

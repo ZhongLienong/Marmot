@@ -77,12 +77,26 @@ namespace
 			return { TokenName::INTEGER_LITERAL, ScanWhile(source, 2, IsBinaryDigit) };
 		}
 
-		const size_t digits_end = ScanWhile(source, 1, IsDigit);
-		if (digits_end + 1 < source.size() && source[digits_end] == '.' && IsDigit(source[digits_end + 1]))
+		size_t end = ScanWhile(source, 1, IsDigit);
+		const bool has_fraction = end + 1 < source.size() && source[end] == '.' && IsDigit(source[end + 1]);
+		if (has_fraction)
 		{
-			return { TokenName::FLOAT_LITERAL, ScanWhile(source, digits_end + 2, IsDigit) };
+			end = ScanWhile(source, end + 2, IsDigit);
 		}
-		return { TokenName::INTEGER_LITERAL, digits_end };
+		if (IsDigit(source.front()) && end < source.size() && (source[end] == 'e' || source[end] == 'E'))
+		{
+			size_t exponent_begin = end + 1;
+			if (exponent_begin < source.size() && (source[exponent_begin] == '+' || source[exponent_begin] == '-'))
+			{
+				exponent_begin += 1;
+			}
+			const size_t exponent_end = ScanWhile(source, exponent_begin, IsDigit);
+			if (exponent_end != exponent_begin)
+			{
+				return { TokenName::FLOAT_LITERAL, exponent_end };
+			}
+		}
+		return { has_fraction ? TokenName::FLOAT_LITERAL : TokenName::INTEGER_LITERAL, end };
 	}
 
 	unsigned HexDigitValue(char digit)

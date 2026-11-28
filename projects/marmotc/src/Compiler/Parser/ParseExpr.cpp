@@ -388,25 +388,6 @@ MarmotResult::ExpressionResult Parser::ParseUnaryArithmetic()
 	}
 }
 
-MarmotResult::ExpressionResult Parser::RejectExponent(std::unique_ptr<MarmotExpression>&& literal)
-{
-	const Token& number = literal->GetExpression<MarmotExpression::Literal>().m_token;
-	const Token& next = Peek(0);
-	const bool adjacent = next.m_token_name == Token::Name::IDENTIFIER_LITERAL
-		&& next.m_line == number.m_line
-		&& number.m_column.HasValue() && next.m_column.HasValue()
-		&& next.m_column.Value() == number.m_column.Value() + static_cast<int>(number.m_source_length.ValueOr(number.m_lexeme.size()));
-	const bool looks_like_exponent = !next.m_lexeme.empty()
-		&& (next.m_lexeme[0u] == 'e' || next.m_lexeme[0u] == 'E')
-		&& std::all_of(next.m_lexeme.begin() + 1, next.m_lexeme.end(), [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)) != 0; });
-	if (adjacent && looks_like_exponent)
-	{
-		return MarmotCompiler::Failure(GenerateParserError("A number has no exponent form: write the digits out, as in 1000000.0 or 0.000001, or compute it with Math::Pow.", next));
-	}
-
-	return std::move(literal);
-}
-
 MarmotResult::ExpressionResult Parser::ParseExpression()
 {
 	return ParseAs()
@@ -794,17 +775,11 @@ MarmotResult::ExpressionResult Parser::ParsePrimary()
 	}
 	else if (Match(Token::Name::FLOAT_LITERAL))
 	{
-		return RejectExponent(std::make_unique<MarmotExpression>(MarmotExpression::Literal(Previous(), MarmotExpression::LiteralKind::Float)));
+		return std::make_unique<MarmotExpression>(MarmotExpression::Literal(Previous(), MarmotExpression::LiteralKind::Float));
 	}
 	else if (Match(Token::Name::INTEGER_LITERAL))
 	{
-		Token& token = Previous();
-		std::unique_ptr<MarmotExpression> literal = std::make_unique<MarmotExpression>(MarmotExpression::Literal(token, MarmotExpression::LiteralKind::Integer));
-		if (IsPrefixedIntegerLiteral(token.m_lexeme))
-		{
-			return literal;
-		}
-		return RejectExponent(std::move(literal));
+		return std::make_unique<MarmotExpression>(MarmotExpression::Literal(Previous(), MarmotExpression::LiteralKind::Integer));
 	}
 	else if (Match(Token::Name::TEXT_LITERAL))
 	{

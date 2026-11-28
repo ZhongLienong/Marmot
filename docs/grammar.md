@@ -18,7 +18,8 @@ The notation: `X?` optional, `X*` zero or more, `X+` one or more,
 ```
 IDENTIFIER   letter or '_', then letters, digits or '_'
 INTEGER      decimal digits, or 0x / 0X hex, or 0b / 0B binary
-FLOAT        digits '.' digits
+FLOAT        digits '.' digits exponent? | digits exponent
+exponent     ('e' | 'E') ('+' | '-')? digits
 TEXT         '"' characters '"', with \n \r \t \b \f \0 \\ \" \xNN \u{...} escapes
 COMMENT      '//' to end of line, or '/*' to the first '*/' (no nesting)
 ```
