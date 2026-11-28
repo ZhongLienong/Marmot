@@ -220,6 +220,7 @@ void TypeChecker::ResolveRecordedTypes(const CheckingContext& context, MarmotExp
 			Resolve(node.m_iterable_item_type);
 			Resolve(node.m_iterable_next_type);
 			Resolve(node.m_range);
+			m_self.ResolveRecordedTypes(m_context, *node.m_pattern);
 			Resolve(node.m_body);
 		}
 	};
@@ -599,9 +600,8 @@ MarmotResult::TypeResult TypeChecker::operator()(const CheckingContext& context,
 			{
 				TypeScope scope(context.m_scope);
 				const CheckingContext scope_context = context.WithScope(scope);
-				BindValue(scope_context, for_expr.m_loop_variable, for_expr.m_loop_binding, element_type);
-
-				return Evaluate(scope_context, for_expr.m_body)
+				return CheckPattern(scope_context, *for_expr.m_pattern, element_type)
+					.AndThen([&](std::shared_ptr<MarmotType>&&) { return Evaluate(scope_context, for_expr.m_body); })
 					.AndThen
 					(
 						[&for_expr](std::shared_ptr<MarmotType>&&) -> MarmotResult::TypeResult

@@ -48,9 +48,10 @@ void MarmotAbstractSyntaxTreeWalker::operator()(MarmotStatement::VariableDefinit
 	VisitExpression(def.m_value);
 }
 
-void MarmotAbstractSyntaxTreeWalker::operator()(MarmotStatement::TupleDefinition& def_tuple)
+void MarmotAbstractSyntaxTreeWalker::operator()(MarmotStatement::PatternDefinition& definition)
 {
-	VisitExpression(def_tuple.m_value);
+	VisitPattern(definition.m_pattern);
+	VisitExpression(definition.m_value);
 }
 
 void MarmotAbstractSyntaxTreeWalker::operator()(MarmotStatement::FunctionDefinition& defun)
@@ -295,5 +296,6 @@ void MarmotAbstractSyntaxTreeWalker::operator()(MarmotExpression::Case& case_exp
 void MarmotAbstractSyntaxTreeWalker::operator()(MarmotExpression::For& for_expr)
 {
 	VisitExpression(for_expr.m_range);
+	VisitPattern(for_expr.m_pattern);
 	VisitExpression(for_expr.m_body);
 }

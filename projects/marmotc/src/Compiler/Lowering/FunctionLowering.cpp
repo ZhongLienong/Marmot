@@ -225,11 +225,6 @@ Lowering::Emitted Lowering::FunctionLowering::LowerTopLevelStatement(const Marmo
 		return {};
 	}
 
-	if (statement.IsStatement<MarmotStatement::TupleDefinition>())
-	{
-		return LowerTupleDefinition(statement.GetStatement<MarmotStatement::TupleDefinition>());
-	}
-
 	if (!statement.IsStatement<MarmotStatement::VariableDefinition>())
 	{
 		return LowerStatement(statement);
@@ -296,9 +291,9 @@ Lowering::Emitted Lowering::FunctionLowering::LowerStatement(const MarmotStateme
 			return m_self.LowerLocalDefinition(definition);
 		}
 
-		Emitted operator()(const MarmotStatement::TupleDefinition& definition) const
+		Emitted operator()(const MarmotStatement::PatternDefinition& definition) const
 		{
-			return m_self.LowerTupleDefinition(definition);
+			return m_self.LowerPatternDefinition(definition);
 		}
 
 		Emitted operator()(const MarmotStatement::FunctionDefinition& definition) const
@@ -373,39 +368,25 @@ Lowering::Emitted Lowering::FunctionLowering::LowerLocalDefinition(const MarmotS
 		});
 }
 
-// Each name takes its element of the tuple, as a local or, at the top level,
-// as a global.
-Lowering::Emitted Lowering::FunctionLowering::LowerTupleDefinition(const MarmotStatement::TupleDefinition& definition)
+Lowering::Emitted Lowering::FunctionLowering::LowerPatternDefinition(const MarmotStatement::PatternDefinition& definition)
 {
-	const int line = definition.m_names.front().m_line;
 	return Lower(*definition.m_value)
-		.Transform
-		(
-			[this, &definition, line](MarmotIRValueId tuple)
+		.AndThen([&](MarmotIRValueId value) -> Emitted
+		{
+			if (IsDead())
 			{
-				const bool is_dead = IsDead();
-				m_builder.AtLine(line);
-				for (size_t index = 0u; index < definition.m_names.size(); index += 1u)
+				for (const MarmotPattern::Binding* binding : definition.m_pattern->Bindings())
 				{
-					if (definition.m_names[index].IsDiscard())
+					if (binding->m_binding.HasValue())
 					{
-						continue;
-					}
-					const MarmotIRValueId element = is_dead
-						? Placeholder(UnitType())
-						: m_builder.Emit(MarmotIROp::TupleGet, GenericTypes::RepresentationOf(m_function.TypeOf(tuple))->GetType<MarmotType::TupleType>().m_element_types[index], { tuple }, MarmotIRIndex{ static_cast<uint32_t>(index) }, definition.m_names[index].m_lexeme);
-					const MarmotCompiler::Optional<BindingId>& binding = definition.m_bindings[index];
-					if (binding.HasValue())
-					{
-						DefineLocal(binding.Value(), element);
-					}
-					else if (!is_dead)
-					{
-						m_builder.Emit(MarmotIROp::GlobalDefine, UnitType(), { element }, m_owner.m_top_level_names.at(definition.m_names[index].m_lexeme).m_slot);
+						DefineLocal(binding->m_binding.Value(), Placeholder(Concrete(binding->m_type_data)));
 					}
 				}
+				return {};
 			}
-		);
+
+			return LowerPattern(*definition.m_pattern, value, MarmotCompiler::None);
+		});
 }
 
 // A closure made before this local, which captures it, gets it now.

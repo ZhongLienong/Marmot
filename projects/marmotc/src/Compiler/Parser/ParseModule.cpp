@@ -23,9 +23,10 @@ Parser::ParseState::ParseState(const std::vector<UseImport>& use_imports)
 {
 }
 
-Parser::PendingDefinition::PendingDefinition(std::string name, LexicalFunctionId function)
+Parser::PendingDefinition::PendingDefinition(std::string name, LexicalFunctionId function, MarmotCompiler::Optional<BindingId> pattern_binding)
 	: m_name(std::move(name)),
-	m_function(std::move(function))
+	m_function(std::move(function)),
+	m_pattern_binding(std::move(pattern_binding))
 {
 }
 
@@ -228,7 +229,7 @@ bool Parser::IsBeingDefined(const std::string& name) const
 		m_state.m_pending_definitions,
 		[&name, this](const PendingDefinition& pending)
 		{
-			return pending.m_name == name && pending.m_function == m_state.m_function;
+			return !pending.m_pattern_binding.HasValue() && pending.m_name == name && pending.m_function == m_state.m_function;
 		}
 	);
 }
@@ -236,23 +237,22 @@ bool Parser::IsBeingDefined(const std::string& name) const
 void Parser::CollectTopLevelNames()
 {
 	int depth = 0;
-	bool in_tuple_definition = false;
+	bool in_destructuring = false;
 	const TokenStream::const_iterator end = m_context.m_tokens.cend();
 	for (TokenStream::const_iterator it = m_context.m_tokens.cbegin(); it != end; ++it)
 	{
 		const Token::Name name = it->m_token_name;
-		if (in_tuple_definition)
+		const TokenStream::const_iterator next = std::next(it);
+		if (in_destructuring && depth == 0 && name == Token::Name::SINGLE_EQUAL)
 		{
-			if (name == Token::Name::IDENTIFIER_LITERAL && !it->IsDiscard())
-			{
-				m_state.m_top_level_names.insert(it->m_lexeme);
-			}
-			else if (name == Token::Name::RIGHT_PAREN)
-			{
-				in_tuple_definition = false;
-				depth -= 1;
-			}
-			continue;
+			in_destructuring = false;
+		}
+		// A name at the end of a pattern element is a binding. Field labels
+		// precede '=' and record names precede '{', so neither is collected.
+		if (in_destructuring && name == Token::Name::IDENTIFIER_LITERAL && !it->IsDiscard() && next != end
+			&& (next->m_token_name == Token::Name::COMMA || next->m_token_name == Token::Name::RIGHT_PAREN || next->m_token_name == Token::Name::RIGHT_BRACE))
+		{
+			m_state.m_top_level_names.insert(it->m_lexeme);
 		}
 
 		if ((name == Token::Name::LEFT_BRACE) || (name == Token::Name::LEFT_PAREN) || (name == Token::Name::LEFT_BRACKET))
@@ -267,22 +267,17 @@ void Parser::CollectTopLevelNames()
 		{
 			CollectForeignName(it);
 		}
-		else if ((depth == 0) && (name == Token::Name::TYPE) && (std::next(it) != end) && (std::next(it)->m_token_name == Token::Name::IDENTIFIER_LITERAL))
+		else if ((depth == 0) && (name == Token::Name::TYPE) && (next != end) && (next->m_token_name == Token::Name::IDENTIFIER_LITERAL))
 		{
 			PredeclareType(static_cast<int>(std::distance(m_context.m_tokens.cbegin(), it)));
 		}
-		else if ((depth == 0) && (name == Token::Name::DEF) && (std::next(it) != end))
+		else if ((depth == 0) && (name == Token::Name::DEF) && (next != end))
 		{
-			const Token& following = *std::next(it);
-			if (following.m_token_name == Token::Name::IDENTIFIER_LITERAL && !following.IsDiscard())
+			const TokenStream::const_iterator after = std::next(next);
+			in_destructuring = after != end && StartsDestructuring(next->m_token_name, after->m_token_name);
+			if (!in_destructuring && next->m_token_name == Token::Name::IDENTIFIER_LITERAL && !next->IsDiscard())
 			{
-				m_state.m_top_level_names.insert(following.m_lexeme);
-			}
-			else if (following.m_token_name == Token::Name::LEFT_PAREN)
-			{
-				in_tuple_definition = true;
-				depth += 1;
-				++it;
+				m_state.m_top_level_names.insert(next->m_lexeme);
 			}
 		}
 	}
@@ -312,10 +307,11 @@ void Parser::RecordTopLevelDefinition(const MarmotStatement& statement, int stat
 		const bool is_function = (def.m_value != nullptr) && def.m_value->IsExpression<MarmotExpression::Function>();
 		m_state.m_top_level_definitions.insert_or_assign(def.m_name.m_lexeme, TopLevelDefinition(statement_index, def.m_name.m_line, is_function));
 	}
-	else if (statement.IsStatement<MarmotStatement::TupleDefinition>())
+	else if (statement.IsStatement<MarmotStatement::PatternDefinition>())
 	{
-		for (const Token& name : statement.GetStatement<MarmotStatement::TupleDefinition>().m_names)
+		for (const MarmotPattern::Binding* binding : statement.GetStatement<MarmotStatement::PatternDefinition>().m_pattern->Bindings())
 		{
+			const Token& name = binding->m_name;
 			m_state.m_top_level_definitions.insert_or_assign(name.m_lexeme, TopLevelDefinition(statement_index, name.m_line, false));
 		}
 	}

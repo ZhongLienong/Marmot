@@ -178,17 +178,12 @@ Lowering::Emitted Lowering::ReserveTopLevelName(MarmotStatement& statement)
 			return m_self.ReserveFunction(name, ClosureType(definition.m_value->GetType()));
 		}
 
-		Emitted operator()(MarmotStatement::TupleDefinition& definition) const
+		Emitted operator()(MarmotStatement::PatternDefinition& definition) const
 		{
-			const std::vector<TypeRef>& element_types = GenericTypes::RepresentationOf(definition.m_value->GetType())->GetType<MarmotType::TupleType>().m_element_types;
-			for (size_t index = 0u; index < definition.m_names.size(); index += 1u)
+			for (const MarmotPattern::Binding* binding : definition.m_pattern->Bindings())
 			{
-				if (definition.m_names[index].IsDiscard())
-				{
-					continue;
-				}
-				const std::string& name = definition.m_names[index].m_lexeme;
-				m_self.m_top_level_names.emplace(name, TopLevelName{ m_self.m_module.ReserveGlobal(name, element_types[index]), MarmotCompiler::None });
+				const std::string& name = binding->m_name.m_lexeme;
+				m_self.m_top_level_names.emplace(name, TopLevelName{ m_self.m_module.ReserveGlobal(name, binding->m_type_data), MarmotCompiler::None });
 			}
 			return {};
 		}

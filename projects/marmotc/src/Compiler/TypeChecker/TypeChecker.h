@@ -363,7 +363,7 @@ private:
 
 	MarmotResult::TypeResult operator()(const CheckingContext& context, MarmotStatement::VariableDefinition& def);
 
-	MarmotResult::TypeResult operator()(const CheckingContext& context, MarmotStatement::TupleDefinition& def_tuple);
+	MarmotResult::TypeResult operator()(const CheckingContext& context, MarmotStatement::PatternDefinition& definition);
 
 	MarmotResult::TypeResult operator()(const CheckingContext& context, MarmotStatement::FunctionDefinition& defun);
 

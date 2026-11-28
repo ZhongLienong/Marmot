@@ -482,14 +482,11 @@ void TypeChecker::CollectLaterDefinitions()
 			const MarmotStatement::ForeignDefinition& foreign = statement->GetStatement<MarmotStatement::ForeignDefinition>();
 			m_later_definitions[foreign.m_function_name.m_lexeme] = foreign.m_type;
 		}
-		else if (statement->IsStatement<MarmotStatement::TupleDefinition>())
+		else if (statement->IsStatement<MarmotStatement::PatternDefinition>())
 		{
-			for (const Token& name : statement->GetStatement<MarmotStatement::TupleDefinition>().m_names)
+			for (const MarmotPattern::Binding* binding : statement->GetStatement<MarmotStatement::PatternDefinition>().m_pattern->Bindings())
 			{
-				if (!name.IsDiscard())
-				{
-					m_later_unannotated.insert(name.m_lexeme);
-				}
+				m_later_unannotated.insert(binding->m_name.m_lexeme);
 			}
 		}
 	}
@@ -516,14 +513,11 @@ void TypeChecker::RecordFailedDefinition(const MarmotStatement& statement)
 			m_failed_definitions.insert(name.m_lexeme);
 		}
 	}
-	else if (statement.IsStatement<MarmotStatement::TupleDefinition>())
+	else if (statement.IsStatement<MarmotStatement::PatternDefinition>())
 	{
-		for (const Token& name : statement.GetStatement<MarmotStatement::TupleDefinition>().m_names)
+		for (const MarmotPattern::Binding* binding : statement.GetStatement<MarmotStatement::PatternDefinition>().m_pattern->Bindings())
 		{
-			if (!name.IsDiscard())
-			{
-				m_failed_definitions.insert(name.m_lexeme);
-			}
+			m_failed_definitions.insert(binding->m_name.m_lexeme);
 		}
 	}
 }
@@ -639,9 +633,10 @@ void TypeChecker::ResolveRecordedTypes(const CheckingContext& context, MarmotSta
 			}
 		}
 
-		void operator()(MarmotStatement::TupleDefinition& definition) const
+		void operator()(MarmotStatement::PatternDefinition& definition) const
 		{
 			m_self.ResolveRecordedTypes(m_context, *definition.m_value);
+			m_self.ResolveRecordedTypes(m_context, *definition.m_pattern);
 		}
 
 		void operator()(MarmotStatement::FunctionDefinition& definition) const
@@ -998,32 +993,23 @@ MarmotResult::TypeResult TypeChecker::operator()(const CheckingContext& context,
 		);
 }
 
-MarmotResult::TypeResult TypeChecker::operator()(const CheckingContext& context, MarmotStatement::TupleDefinition& def_tuple)
+MarmotResult::TypeResult TypeChecker::operator()(const CheckingContext& context, MarmotStatement::PatternDefinition& definition)
 {
-	return Evaluate(context, def_tuple.m_value)
+	return Evaluate(context, definition.m_value)
 		.AndThen
 		(
-			[&def_tuple, this, &context](std::shared_ptr<MarmotType>&& type)->MarmotResult::TypeResult
+			[&](std::shared_ptr<MarmotType>&& type) -> MarmotResult::TypeResult
 			{
-				if (!type->IsType<MarmotType::TupleType>())
-				{
-					return MarmotCompiler::Failure(MarmotError::GenerateTypeCheckerErrorWithContext("DefineTuple statement type error: expected tuple expression on right-hand side", def_tuple.m_names[0], m_file_name, m_source_lines));
-				}
-
-				const MarmotType::TupleType& tuple_type = type->GetType<MarmotType::TupleType>();
-
-
-				if (def_tuple.m_names.size() != tuple_type.m_element_types.size())
-				{
-					return MarmotCompiler::Failure(MarmotError::GenerateTypeCheckerErrorWithContext("DefineTuple statement type error: tuple pattern has " + std::to_string(def_tuple.m_names.size()) + " bindings but tuple has " + std::to_string(tuple_type.m_element_types.size()) + " elements", def_tuple.m_names[0u], m_file_name, m_source_lines));
-				}
-
-				for (size_t i = 0u; i < def_tuple.m_names.size(); i += 1u)
-				{
-					BindValue(context, def_tuple.m_names[i], def_tuple.m_bindings[i], tuple_type.m_element_types[i]);
-				}
-
-				return MarmotType::MakeUndecidedType();
+				TypeScope bindings(context.m_scope);
+				return CheckPattern(context.WithScope(bindings), *definition.m_pattern, type)
+					.Transform([&](std::shared_ptr<MarmotType>&&)
+					{
+						for (const MarmotPattern::Binding* binding : definition.m_pattern->Bindings())
+						{
+							BindValue(context, binding->m_name, binding->m_binding, binding->m_type_data);
+						}
+						return MarmotType::MakeUndecidedType();
+					});
 			}
 		);
 }

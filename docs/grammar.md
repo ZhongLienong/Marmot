@@ -69,8 +69,13 @@ name as `Module::name`. Use `use` to bring the bare name into scope.
 declaration  = define | typeDecl | alias | class | instance | foreign ;
 
 define       = 'def' binder (':' type)? '=' expression ';'
-             | 'def' '(' binder (',' binder)+ ')' '=' expression ';' ;
+             | 'def' destructure '=' expression ';' ;
 binder       = IDENTIFIER | '_' ;
+bindingPattern = binder | destructure ;
+destructure  = '(' bindingPattern (',' bindingPattern)* ')'
+             | qualifiedName '{' bindingFields? '}' ;
+bindingFields= bindingField (',' bindingField)* (',' '..')? | '..' ;
+bindingField = IDENTIFIER '=' bindingPattern ;
 
 typeDecl     = 'type' IDENTIFIER typeParams? constraints? '='
                (record deriving? | variants deriving? | type) ';' ;
@@ -185,7 +190,7 @@ function     = 'fn' typeParams? '(' (param (',' param)*)? ')'
                ('->' type)? constraints? '=>' expression ;
 param        = binder (':' type)? ;
 if           = 'if' expression 'then' expression 'else' expression ;
-for          = 'for' binder 'in' expression block ;
+for          = 'for' bindingPattern 'in' expression block ;
 recordUpdate = '{' expression 'with' fieldSet (',' fieldSet)* '}' ;
 fieldSet     = IDENTIFIER ('.' IDENTIFIER)* '=' expression ;
 construct    = (IDENTIFIER ('.' IDENTIFIER)* '::')? IDENTIFIER       // a record type
@@ -202,6 +207,13 @@ brace after a name is a construction only when the name is a record type and
 `field =` follows it, so a block after a name is still a block. A union's
 variants hold their fields by position, so they are built only by calling.
 `for` evaluates its body for each element and returns `Unit`.
+
+Tuple and named record binding patterns may nest in a `def` or `for`. In
+`def (x, (y, z)) = value;` the initializer runs once, before its names are
+available. A record binding uses the record pattern's field rules, as in
+`Point { x = left, .. }`. A binding
+must match every value of its type. In a `for`, the bindings are in scope
+in the body and are recreated for each element.
 
 `ref e` creates a `Ref<T>` holding `e`, `*e` reads a reference's contents,
 and `cell := value` replaces those contents and evaluates to `Unit`. These

@@ -13,7 +13,6 @@ protected:
 	void Finish() override;
 
 	void operator()(MarmotStatement::VariableDefinition& def) override;
-	void operator()(MarmotStatement::TupleDefinition& def_tuple) override;
 	void operator()(MarmotStatement::FunctionDefinition& defun) override;
 	void operator()(MarmotStatement::ForeignDefinition& foreign) override;
 	void operator()(MarmotPattern::Binding& binding) override;
@@ -21,6 +20,7 @@ protected:
 	void operator()(MarmotExpression::Function& function) override;
 	void operator()(MarmotExpression::Block& block) override;
 	void operator()(MarmotExpression::Case& case_expr) override;
+	void operator()(MarmotExpression::For& for_expr) override;
 
 private:
 	struct BindingInfo

@@ -350,10 +350,10 @@ bool MarmotExpression::Case::HasGuard() const
 	return m_guard.HasValue();
 }
 
-MarmotExpression::For::For(const Token& for_keyword, const Token& loop_variable, const Token& in_keyword,
+MarmotExpression::For::For(const Token& for_keyword, std::unique_ptr<MarmotPattern>&& pattern, const Token& in_keyword,
 	std::unique_ptr<MarmotExpression>&& range, std::unique_ptr<MarmotExpression>&& body)
 	: m_for_keyword(for_keyword),
-	m_loop_variable(loop_variable),
+	m_pattern(std::move(pattern)),
 	m_in_keyword(in_keyword),
 	m_range(std::move(range)),
 	m_body(std::move(body))
@@ -504,10 +504,9 @@ MarmotStatement::VariableDefinition::VariableDefinition(const Token& name, std::
 {
 }
 
-MarmotStatement::TupleDefinition::TupleDefinition(std::vector<Token>&& names, std::unique_ptr<MarmotExpression>&& value, std::vector<MarmotCompiler::Optional<BindingId>>&& bindings)
-	: m_names(std::move(names)),
-	m_value(std::move(value)),
-	m_bindings(std::move(bindings))
+MarmotStatement::PatternDefinition::PatternDefinition(std::unique_ptr<MarmotPattern>&& pattern, std::unique_ptr<MarmotExpression>&& value)
+	: m_pattern(std::move(pattern)),
+	m_value(std::move(value))
 {
 }
 

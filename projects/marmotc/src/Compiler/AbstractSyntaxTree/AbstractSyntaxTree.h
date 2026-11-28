@@ -55,6 +55,8 @@ struct MarmotLiteral
 	MarmotLiteral(const Token& token, MarmotLiteralKind kind);
 };
 
+class MarmotPattern;
+
 class MarmotStatement
 {
 public:
@@ -78,13 +80,12 @@ public:
 		VariableDefinition(const Token& name, std::unique_ptr<MarmotExpression>&& value, MarmotCompiler::Optional<std::shared_ptr<MarmotType>>&& annotated_type, MarmotCompiler::Optional<BindingId>&& binding);
 	};
 
-	struct TupleDefinition
+	struct PatternDefinition
 	{
-		std::vector<Token> m_names;
+		std::unique_ptr<MarmotPattern> m_pattern;
 		std::unique_ptr<MarmotExpression> m_value;
-		std::vector<MarmotCompiler::Optional<BindingId>> m_bindings;
 
-		TupleDefinition(std::vector<Token>&& names, std::unique_ptr<MarmotExpression>&& value, std::vector<MarmotCompiler::Optional<BindingId>>&& bindings);
+		PatternDefinition(std::unique_ptr<MarmotPattern>&& pattern, std::unique_ptr<MarmotExpression>&& value);
 	};
 
 	struct FunctionDefinition
@@ -193,7 +194,7 @@ public:
 	};
 
 private:
-	using StatementUnion = std::variant<ExpressionStatement, VariableDefinition, TupleDefinition, FunctionDefinition, ForeignDefinition, Struct, Union, Class, Instance, TypeAlias>;
+	using StatementUnion = std::variant<ExpressionStatement, VariableDefinition, PatternDefinition, FunctionDefinition, ForeignDefinition, Struct, Union, Class, Instance, TypeAlias>;
 	StatementUnion m_variant;
 
 public:
@@ -663,19 +664,18 @@ public:
 	struct For : BaseExpression
 	{
 		Token m_for_keyword;
-		Token m_loop_variable;
+		std::unique_ptr<MarmotPattern> m_pattern;
 		Token m_in_keyword;
 		std::unique_ptr<MarmotExpression> m_range;
 		std::unique_ptr<MarmotExpression> m_body;
 		std::shared_ptr<MarmotType> m_iterable_item_type = nullptr;
 		// What Iterable::Next returns for this iterator: Option<(Item, Iter)>.
 		std::shared_ptr<MarmotType> m_iterable_next_type = nullptr;
-		BindingId m_loop_binding;
 		int m_iterable_some_tag = -1;
 		bool m_is_array_iteration = false;
 		bool m_is_iterable_iteration = false;
 
-		For(const Token& for_keyword, const Token& loop_variable, const Token& in_keyword, std::unique_ptr<MarmotExpression>&& range, std::unique_ptr<MarmotExpression>&& body);
+		For(const Token& for_keyword, std::unique_ptr<MarmotPattern>&& pattern, const Token& in_keyword, std::unique_ptr<MarmotExpression>&& range, std::unique_ptr<MarmotExpression>&& body);
 	};
 
 private:

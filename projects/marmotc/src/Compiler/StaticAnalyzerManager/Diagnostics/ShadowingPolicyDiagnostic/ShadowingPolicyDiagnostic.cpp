@@ -150,16 +150,6 @@ void ShadowingPolicyDiagnostic::operator()(MarmotStatement::VariableDefinition& 
 	VisitExpression(def.m_value);
 }
 
-void ShadowingPolicyDiagnostic::operator()(MarmotStatement::TupleDefinition& def_tuple)
-{
-	for (const Token& token : def_tuple.m_names)
-	{
-		DefineVariable(token);
-	}
-
-	VisitExpression(def_tuple.m_value);
-}
-
 void ShadowingPolicyDiagnostic::operator()(MarmotStatement::FunctionDefinition& defun)
 {
 	DefineVariable(defun.m_name);
@@ -285,4 +275,9 @@ void ShadowingPolicyDiagnostic::operator()(MarmotExpression::Case& case_expr)
 			VisitExpression(case_expr.m_expr);
 		}
 	);
+}
+
+void ShadowingPolicyDiagnostic::operator()(MarmotExpression::For& for_expr)
+{
+	InScope([&]() { DiagnosticPass::operator()(for_expr); });
 }

@@ -1,0 +1,7 @@
+module DestructuringCaptureBeforeInitialization
+
+def Run = fn() -> Int => {
+    def (value, read) = (42, fn() -> Int => value);
+    read()
+};
+Run();

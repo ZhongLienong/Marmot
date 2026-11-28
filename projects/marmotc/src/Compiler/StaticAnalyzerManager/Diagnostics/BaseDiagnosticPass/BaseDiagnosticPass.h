@@ -18,6 +18,8 @@ public:
 protected:
 	virtual void Finish();
 
+	void operator()(MarmotExpression::For& for_expr) override;
+
 	void EmitWarning(CompilerWarningCode code, const Token& token, std::string_view message, MarmotCompiler::Optional<std::string_view> suggestion = MarmotCompiler::None);
 
 private:

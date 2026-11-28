@@ -115,7 +115,11 @@ MarmotResult::TypeResult TypeChecker::CheckPattern(const CheckingContext& contex
 				const MarmotType::TupleType& tuple_type = resolved_expected->GetType<MarmotType::TupleType>();
 				if (tuple_type.m_element_types.size() != node.m_elements.size())
 				{
-					return MarmotCompiler::Failure(MarmotError::GenerateTypeCheckerErrorWithContext("Pattern type error: tuple arity mismatch", node.m_left_paren, m_file_name, m_source_lines));
+					return MarmotCompiler::Failure(MarmotError::GenerateTypeCheckerErrorWithContext
+					(
+						std::format("Tuple pattern has {} elements but the value has {}.", node.m_elements.size(), tuple_type.m_element_types.size()),
+						node.m_left_paren, m_file_name, m_source_lines
+					));
 				}
 
 				for (size_t i = 0u; i < node.m_elements.size(); i += 1u)

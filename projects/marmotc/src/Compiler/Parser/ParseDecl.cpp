@@ -46,77 +46,43 @@ Parser::ParsedTypeDeclaration::ParsedTypeDeclaration(std::unique_ptr<MarmotState
 
 MarmotResult::StatementResult Parser::ParseDefineStatement()
 {
-	if (Match(Token::Name::LEFT_PAREN))
+	if (StartsDestructuring(Peek(0).m_token_name, Peek(1).m_token_name))
 	{
-		std::vector<Token> names;
-		std::vector<MarmotCompiler::Optional<BindingId>> bindings;
-
-		do
+		MarmotResult::PatternResult pattern = ParsePattern(PatternContext::Binding);
+		if (!pattern.HasValue())
 		{
-			MarmotResult::TokenResult name_result = Consume(Token::Name::IDENTIFIER_LITERAL, "Expected identifier in tuple pattern.");
-			if (!name_result)
+			return MarmotCompiler::Failure(std::move(pattern.Error()));
+		}
+
+		MarmotResult::TokenResult equal = Consume(Token::Name::SINGLE_EQUAL, "Expected '=' after binding pattern.");
+		if (!equal.HasValue())
+		{
+			return MarmotCompiler::Failure(std::move(equal.Error()));
+		}
+
+		return InContext
+		(
+			[&]() -> MarmotResult::StatementResult
 			{
-				return MarmotCompiler::Failure(name_result.Error());
-			}
-
-			Token var_name = std::move(name_result.Value());
-			MarmotResult::TokenResult defined_name_result = DefineBinding(var_name);
-			if (!defined_name_result)
-			{
-				return MarmotCompiler::Failure(defined_name_result.Error());
-			}
-
-			Token defined_name = std::move(defined_name_result.Value());
-			MarmotCompiler::Optional<BindingId> binding = RegisterLocalBinding(defined_name.m_lexeme);
-
-			names.emplace_back(std::move(defined_name));
-			bindings.emplace_back(std::move(binding));
-
-		} while (Match(Token::Name::COMMA));
-
-		return Consume(Token::Name::RIGHT_PAREN, "Expected ')' after tuple pattern.")
-			.AndThen
-			(
-				[&names, &bindings, this](Token&&) -> MarmotResult::StatementResult
+				for (const MarmotPattern::Binding* binding : pattern.Value()->Bindings())
 				{
-					return Consume(Token::Name::SINGLE_EQUAL, "Expected '=' after tuple pattern.")
-						.AndThen
-						(
-							[&names, &bindings, this](Token&&) -> MarmotResult::StatementResult
-							{
-								return InContext
-								(
-									[&]() -> MarmotResult::StatementResult
-									{
-										for (const Token& name : names)
-										{
-											if (!name.IsDiscard())
-											{
-												m_state.m_pending_definitions.emplace_back(name.m_lexeme, m_state.m_function);
-											}
-										}
-
-										return ParseExpression()
-											.AndThen
-											(
-												[&names, &bindings, this](std::unique_ptr<MarmotExpression>&& expr) -> MarmotResult::StatementResult
-												{
-													return Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after tuple binding.")
-														.AndThen
-														(
-															[&names, &bindings, &expr](Token&&) -> MarmotResult::StatementResult
-															{
-																return std::make_unique<MarmotStatement>(MarmotStatement::TupleDefinition(std::move(names), std::move(expr), std::move(bindings)));
-															}
-														);
-												}
-											);
-									}
-								);
-}
-						);
+					m_state.m_pending_definitions.emplace_back(binding->m_name.m_lexeme, m_state.m_function, binding->m_binding);
 				}
-			);
+
+				return ParseExpression()
+					.AndThen
+					(
+						[&](std::unique_ptr<MarmotExpression>&& value)
+						{
+							return Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after binding pattern.")
+								.Transform([&](Token&&)
+								{
+									return std::make_unique<MarmotStatement>(MarmotStatement::PatternDefinition(std::move(pattern.Value()), std::move(value)));
+								});
+						}
+					);
+			}
+		);
 	}
 
 	// Single variable: def x = ...

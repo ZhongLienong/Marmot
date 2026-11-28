@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/definition/failure/destructuring_capture_before_initialization.mmt:4
+  |
+4 |     def (value, read) = (42, fn() -> Int => value);
+  |                                             ^^^^^ 'value' is unavailable inside its own destructuring initializer.
+  |

@@ -129,8 +129,20 @@ std::string Parser::DescribeUnknownConstructor(const std::string& qualified_name
 	return std::format("'{}' is not a type or an imported module here, so '{}' names no constructor.", qualifier, qualified_name);
 }
 
-MarmotResult::PatternResult Parser::ParsePattern()
+bool Parser::StartsDestructuring(Token::Name first, Token::Name next)
 {
+	return first == Token::Name::LEFT_PAREN
+		|| (first == Token::Name::IDENTIFIER_LITERAL
+			&& (next == Token::Name::LEFT_BRACE || next == Token::Name::DOUBLE_COLON || next == Token::Name::SINGLE_DOT));
+}
+
+MarmotResult::PatternResult Parser::ParsePattern(PatternContext context)
+{
+	if (context == PatternContext::Binding)
+	{
+		return ParsePrimaryPattern(context);
+	}
+
 	return ParseAlternatives()
 		.AndThen
 		(
@@ -213,21 +225,21 @@ MarmotResult::PatternResult Parser::ParseAlternatives()
 	return std::make_unique<MarmotPattern>(MarmotPattern::Or(std::move(alternatives)));
 }
 
-MarmotResult::PatternResult Parser::ParsePrimaryPattern()
+MarmotResult::PatternResult Parser::ParsePrimaryPattern(PatternContext context)
 {
 	if (Match(Token::Name::LEFT_PAREN))
 	{
 		Token left_paren = Previous();
 
-		if (Match(Token::Name::RIGHT_PAREN))
+		if (context == PatternContext::Match && Match(Token::Name::RIGHT_PAREN))
 		{
 			return std::make_unique<MarmotPattern>(MarmotPattern::Literal(Previous(), MarmotPattern::LiteralKind::Unit));
 		}
 
-		return ParsePattern()
+		return ParsePattern(context)
 			.AndThen
 			(
-				[this, left_paren](std::unique_ptr<MarmotPattern>&& first_pattern) -> MarmotResult::PatternResult
+				[this, left_paren, context](std::unique_ptr<MarmotPattern>&& first_pattern) -> MarmotResult::PatternResult
 				{
 					if (Match(Token::Name::COMMA))
 					{
@@ -236,7 +248,7 @@ MarmotResult::PatternResult Parser::ParsePrimaryPattern()
 
 						do
 						{
-							MarmotResult::PatternResult elem_result = ParsePattern();
+							MarmotResult::PatternResult elem_result = ParsePattern(context);
 							if (!elem_result)
 							{
 								return MarmotCompiler::Failure(elem_result.Error());
@@ -264,6 +276,11 @@ MarmotResult::PatternResult Parser::ParsePrimaryPattern()
 						);
 				}
 			);
+	}
+
+	if (context == PatternContext::Binding && !Check(Token::Name::IDENTIFIER_LITERAL, 0))
+	{
+		return MarmotCompiler::Failure(GenerateParserError("Expected a name, '_', tuple, or named record in a binding pattern.", Peek(0)));
 	}
 
 	if (Match(Token::Name::LEFT_BRACKET))
@@ -339,10 +356,15 @@ MarmotResult::PatternResult Parser::ParsePrimaryPattern()
 			return std::make_unique<MarmotPattern>(MarmotPattern::Wildcard(identifier));
 		}
 
+		if (context == PatternContext::Binding && !StartsDestructuring(identifier.m_token_name, Peek(0).m_token_name))
+		{
+			return ParseBindingPattern(std::move(identifier));
+		}
+
 		return MatchNameResolution()
 			.AndThen
 			(
-				[&identifier, this](Token&& resolved) -> MarmotResult::PatternResult
+				[&identifier, this, context](Token&& resolved) -> MarmotResult::PatternResult
 				{
 					resolved.m_lexeme = Mangle(resolved.m_lexeme);
 
@@ -363,7 +385,11 @@ MarmotResult::PatternResult Parser::ParsePrimaryPattern()
 							{
 								return MarmotCompiler::Failure(GenerateParserError("Record patterns require named fields. Use Name { field = pattern }.", identifier));
 							}
-							return ParseRecordPattern(std::move(resolved));
+							return ParseRecordPattern(std::move(resolved), context);
+						}
+						if (context == PatternContext::Binding)
+						{
+							return MarmotCompiler::Failure(GenerateParserError("Binding patterns require a named record or tuple. Use 'match' for variants.", identifier));
 						}
 						if (Check(Token::Name::LEFT_BRACE, 0))
 						{
@@ -399,6 +425,10 @@ MarmotResult::PatternResult Parser::ParsePrimaryPattern()
 					if (resolved.m_lexeme.find(NameSeparator) != std::string::npos)
 					{
 						return MarmotCompiler::Failure(GenerateParserError(DescribeUnknownConstructor(resolved.m_lexeme), resolved));
+					}
+					if (context == PatternContext::Binding)
+					{
+						return MarmotCompiler::Failure(GenerateParserError("Expected a record type in a binding pattern.", resolved));
 					}
 
 					return ParseBindingPattern(std::move(identifier));
@@ -488,7 +518,7 @@ MarmotResult::PatternResult Parser::ParseRangePattern(std::unique_ptr<MarmotPatt
 
 // Every field is named with `=`, and `..`, last, says the fields not named are
 // left out on purpose; which ones exist is the type checker's to say.
-MarmotResult::PatternResult Parser::ParseRecordPattern(Token&& name)
+MarmotResult::PatternResult Parser::ParseRecordPattern(Token&& name, PatternContext context)
 {
 	std::vector<MarmotPattern::Record::Field> fields;
 	MarmotCompiler::Optional<Token> rest;
@@ -509,7 +539,7 @@ MarmotResult::PatternResult Parser::ParseRecordPattern(Token&& name)
 		{
 			return MarmotCompiler::Failure(equal.Error());
 		}
-		MarmotResult::PatternResult pattern = ParsePattern();
+		MarmotResult::PatternResult pattern = ParsePattern(context);
 		if (!pattern.HasValue())
 		{
 			return pattern;

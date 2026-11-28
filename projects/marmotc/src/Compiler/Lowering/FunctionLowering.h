@@ -107,7 +107,7 @@ private:
 	Emitted LowerTopLevelFunction(const std::string& name, const FunctionParameters& params, const MarmotExpression& body, int line);
 	Emitted LowerStatement(const MarmotStatement& statement);
 	Emitted LowerLocalDefinition(const MarmotStatement::VariableDefinition& definition);
-	Emitted LowerTupleDefinition(const MarmotStatement::TupleDefinition& definition);
+	Emitted LowerPatternDefinition(const MarmotStatement::PatternDefinition& definition);
 
 	void DefineLocal(const BindingId& binding, MarmotIRValueId value);
 	LocalKey KeyForBinding(const BindingId& binding) const;
@@ -173,7 +173,7 @@ private:
 	Lowered LowerBlock(const MarmotExpression::Block& block);
 	Emitted LowerMatchWith(const MarmotExpression::Match& match, const BranchSink& sink);
 	Lowered LowerMatch(const MarmotExpression::Match& match);
-	Emitted LowerPattern(const MarmotPattern& pattern, MarmotIRValueId value, MarmotIRBlockId fail);
+	Emitted LowerPattern(const MarmotPattern& pattern, MarmotIRValueId value, MarmotCompiler::Optional<MarmotIRBlockId> fail);
 	Emitted TestOrFail(MarmotIRValueId condition, MarmotIRBlockId fail);
 	// A join block whose parameter is the value of the construct that jumps
 	// to it, and the sink each branch lowers into. EnterJoin gives the
@@ -194,8 +194,8 @@ private:
 
 	// `body` is lowered once, with the loop variable defined, and gets the
 	// values the loop carries round, which it returns updated.
-	using LoopBody = std::function<LoweredValues(std::vector<MarmotIRValueId>)>;
-	LoweredValues LowerLoop(const MarmotExpression& iterated, const LoopKind& kind, const BindingId& loop_variable, std::vector<MarmotIRValueId> carried, const LoopBody& body, const Token& at);
+	using LoopBody = std::function<LoweredValues(MarmotIRValueId, std::vector<MarmotIRValueId>)>;
+	LoweredValues LowerLoop(const MarmotExpression& iterated, const LoopKind& kind, std::vector<MarmotIRValueId> carried, const LoopBody& body, const Token& at);
 	LoopKind LoopKindOf(bool is_array, bool is_iterable, const TypeRef& item_type, const TypeRef& next_type, int some_tag);
 	Lowered LowerFor(const MarmotExpression::For& for_expression);
 	Lowered LowerComprehension(const MarmotExpression::ArrayComprehension& comprehension);

@@ -1,0 +1,28 @@
+module DestructuringLoop
+import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../projects/marmotstdlib/MarmotPrelude/Iter.mmt" }
+
+type Entry = {
+    pair:(Int, Int),
+    note: Text
+};
+
+type Capture = {
+    read: fn() -> Int
+};
+
+def pairs = [(1, 2), (3, 4)];
+
+def captures: Ref<Array<Capture>> = ref[];
+
+for (left, right) in pairs
+{
+    captures := (*captures) ++ [Capture(fn() -> Int => left * 10 + right)];
+};
+
+IO::PrintLine((*captures)[0].read() as Text);
+IO::PrintLine((*captures)[1].read() as Text);
+
+for Entry { pair = (left, right), .. } in Iter::OfArray([Entry((5, 6), "ignored")])
+{
+    IO::PrintLine((left + right) as Text);
+};

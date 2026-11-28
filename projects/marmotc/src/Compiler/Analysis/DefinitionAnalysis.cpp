@@ -107,12 +107,11 @@ namespace
 			VisitExpression(node.m_value);
 		}
 
-		void operator()(MarmotStatement::TupleDefinition& node) override
+		void operator()(MarmotStatement::PatternDefinition& node) override
 		{
-			const auto& types = node.m_value->GetType()->GetType<MarmotType::TupleType>().m_element_types;
-			for (size_t index = 0; index < node.m_names.size(); ++index)
+			for (const MarmotPattern::Binding* binding : node.m_pattern->Bindings())
 			{
-				Declare(node.m_names[index], node.m_bindings[index], *types[index], true);
+				Declare(binding->m_name, binding->m_binding, *binding->m_type_data, true);
 			}
 			VisitExpression(node.m_value);
 		}
@@ -164,12 +163,6 @@ namespace
 		}
 
 		void operator()(MarmotExpression::ArrayComprehension& node) override
-		{
-			DeclareLoopVariable(node);
-			MarmotAbstractSyntaxTreeWalker::operator()(node);
-		}
-
-		void operator()(MarmotExpression::For& node) override
 		{
 			DeclareLoopVariable(node);
 			MarmotAbstractSyntaxTreeWalker::operator()(node);

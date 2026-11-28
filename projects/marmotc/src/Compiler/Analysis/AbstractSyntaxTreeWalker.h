@@ -21,7 +21,7 @@ protected:
 
 	virtual void operator()(MarmotStatement::ExpressionStatement& simple);
 	virtual void operator()(MarmotStatement::VariableDefinition& def);
-	virtual void operator()(MarmotStatement::TupleDefinition& def_tuple);
+	virtual void operator()(MarmotStatement::PatternDefinition& definition);
 	virtual void operator()(MarmotStatement::FunctionDefinition& defun);
 	virtual void operator()(MarmotStatement::ForeignDefinition& foreign);
 	virtual void operator()(MarmotStatement::Struct& struct_stmt);

@@ -419,14 +419,14 @@ namespace
 		return brackets;
 	}
 
-	// The braces of record patterns: a pattern holds no block, so every brace from a
-	// `case` to its `=>` or guard is one.
+	// A pattern holds no block. Its braces stay inline up to the end of the pattern.
 	[[nodiscard]] std::unordered_set<size_t> FindRecordPatternBraces(const std::vector<Token>& tokens)
 	{
 		std::unordered_set<size_t> braces;
 		for (size_t index = 0u; index < tokens.size(); index += 1u)
 		{
-			if (tokens[index].m_token_name != TokenName::CASE)
+			const TokenName keyword = tokens[index].m_token_name;
+			if (keyword != TokenName::CASE && keyword != TokenName::DEF && keyword != TokenName::FOR)
 			{
 				continue;
 			}
@@ -435,7 +435,11 @@ namespace
 			for (index += 1u; index < tokens.size(); index += 1u)
 			{
 				const TokenName name = tokens[index].m_token_name;
-				if (depth == 0 && (name == TokenName::FAT_ARROW || name == TokenName::IF))
+				const bool ends_pattern = name == TokenName::SINGLE_SEMICOLON
+					|| (keyword == TokenName::CASE && (name == TokenName::FAT_ARROW || name == TokenName::IF))
+					|| (keyword == TokenName::DEF && (name == TokenName::SINGLE_EQUAL || name == TokenName::SINGLE_COLON))
+					|| (keyword == TokenName::FOR && name == TokenName::IN);
+				if (depth == 0 && ends_pattern)
 				{
 					break;
 				}
@@ -943,9 +947,9 @@ namespace
 
 			// A call or an index hugs what it applies to; after an infix operator the
 			// parenthesis opens an operand and is spaced like one.
-			// After `def`, `if`, `case` and `match` a parenthesis opens an operand, not a call.
 			const bool opens_operand = (IsOperator(previous) && !m_previous_was_unary && !m_previous_was_type_bracket)
 				|| previous == TokenName::DEF
+				|| previous == TokenName::FOR
 				|| previous == TokenName::IF
 				|| previous == TokenName::CASE
 				|| previous == TokenName::MATCH;

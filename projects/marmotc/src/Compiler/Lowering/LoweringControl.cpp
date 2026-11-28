@@ -281,15 +281,15 @@ Lowering::Emitted Lowering::FunctionLowering::TestOrFail(MarmotIRValueId conditi
 	return {};
 }
 
-// Tests `value` against the pattern, going to `fail` when it does not match,
-// and defines the names it binds on the way.
-Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& pattern, MarmotIRValueId value, MarmotIRBlockId fail)
+// Binding patterns only project fields. Match patterns also test the value and
+// jump to `fail` when it does not match.
+Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& pattern, MarmotIRValueId value, MarmotCompiler::Optional<MarmotIRBlockId> fail)
 {
 	struct PatternLowering
 	{
 		FunctionLowering& m_self;
 		MarmotIRValueId m_value;
-		MarmotIRBlockId m_fail;
+		MarmotCompiler::Optional<MarmotIRBlockId> m_fail;
 
 		TypeRef Representation() const
 		{
@@ -315,6 +315,14 @@ Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& 
 			{
 				m_self.DefineLocal(binding.m_binding.Value(), m_value);
 			}
+			else
+			{
+				m_self.m_builder.AtLine(binding.m_name.m_line).Emit
+				(
+					MarmotIROp::GlobalDefine, MarmotType::MakeLiteralType<MarmotType::UnitType>(), { m_value },
+					m_self.m_owner.m_top_level_names.at(binding.m_name.m_lexeme).m_slot
+				);
+			}
 			return {};
 		}
 
@@ -336,7 +344,7 @@ Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& 
 			}
 			m_self.m_builder.AtLine(literal.m_token.m_line);
 			const MarmotIRValueId expected = m_self.m_builder.Emit(MarmotIROp::Const, LiteralType(literal.m_kind), {}, constant.Value());
-			return m_self.TestOrFail(m_self.m_builder.Binary(EqualityOf(literal.m_kind), m_value, expected), m_fail);
+			return m_self.TestOrFail(m_self.m_builder.Binary(EqualityOf(literal.m_kind), m_value, expected), m_fail.Value());
 		}
 
 		Emitted operator()(const MarmotPattern::Tuple& tuple) const
@@ -364,7 +372,7 @@ Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& 
 				{
 					return m_self.m_builder.Binary(MarmotIROp::SubInt, length, m_self.m_builder.ConstInt(distance));
 				};
-			return m_self.TestOrFail(m_self.m_builder.Binary(comparison, length, m_self.m_builder.ConstInt(count)), m_fail)
+			return m_self.TestOrFail(m_self.m_builder.Binary(comparison, length, m_self.m_builder.ConstInt(count)), m_fail.Value())
 				.AndThen
 				(
 					[&]()
@@ -410,8 +418,8 @@ Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& 
 		Emitted operator()(const MarmotPattern::Range& range) const
 		{
 			m_self.m_builder.AtLine(range.m_start.m_line);
-			return m_self.TestOrFail(m_self.m_builder.Binary(MarmotIROp::GeInt, m_value, m_self.m_builder.ConstInt(range.m_low)), m_fail)
-				.AndThen([&]() { return m_self.TestOrFail(m_self.m_builder.Binary(MarmotIROp::LeInt, m_value, m_self.m_builder.ConstInt(range.m_high)), m_fail); });
+			return m_self.TestOrFail(m_self.m_builder.Binary(MarmotIROp::GeInt, m_value, m_self.m_builder.ConstInt(range.m_low)), m_fail.Value())
+				.AndThen([&]() { return m_self.TestOrFail(m_self.m_builder.Binary(MarmotIROp::LeInt, m_value, m_self.m_builder.ConstInt(range.m_high)), m_fail.Value()); });
 		}
 
 		// Each alternative that matches jumps to one block with what it bound, so
@@ -427,7 +435,7 @@ Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& 
 			for (size_t index = 0uz; index < either.m_alternatives.size(); index += 1uz)
 			{
 				const bool is_last = index + 1uz == either.m_alternatives.size();
-				const MarmotIRBlockId next = is_last ? m_fail : m_self.NewBlock();
+				const MarmotIRBlockId next = is_last ? m_fail.Value() : m_self.NewBlock();
 				const Emitted lowered = m_self.LowerPattern(*either.m_alternatives[index], m_value, next);
 				if (!lowered.HasValue())
 				{
@@ -472,7 +480,7 @@ Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& 
 			const std::vector<TypeRef> field_types = UnionMember(type, tag).m_member_types;
 			const MarmotIRValueId actual = m_self.m_builder.Emit(MarmotIROp::GetTag, IntType(), { m_value });
 			const MarmotIRValueId expected = m_self.m_builder.ConstInt(tag);
-			return m_self.TestOrFail(m_self.m_builder.Binary(MarmotIROp::EqInt, actual, expected), m_fail)
+			return m_self.TestOrFail(m_self.m_builder.Binary(MarmotIROp::EqInt, actual, expected), m_fail.Value())
 				.AndThen
 				(
 					[&]()
@@ -493,7 +501,7 @@ Lowering::Emitted Lowering::FunctionLowering::LowerPattern(const MarmotPattern& 
 // captures that iteration's. The header's parameter is where the loop is: the
 // element for a range, the index for an array, the iterator for an Iterable.
 // `carried` goes round the loop beside it, and out of the loop when it ends.
-Lowering::LoweredValues Lowering::FunctionLowering::LowerLoop(const MarmotExpression& iterated, const LoopKind& kind, const BindingId& loop_variable, std::vector<MarmotIRValueId> carried, const LoopBody& body, const Token& at)
+Lowering::LoweredValues Lowering::FunctionLowering::LowerLoop(const MarmotExpression& iterated, const LoopKind& kind, std::vector<MarmotIRValueId> carried, const LoopBody& body, const Token& at)
 {
 	const Lowered lowered_source = Lower(iterated);
 	if (!lowered_source.HasValue())
@@ -587,11 +595,7 @@ Lowering::LoweredValues Lowering::FunctionLowering::LowerLoop(const MarmotExpres
 		next_iterator = m_builder.Emit(MarmotIROp::TupleGet, pair_types[1u], { payload }, MarmotIRIndex{ 1u });
 	}
 
-	if (loop_variable)
-	{
-		DefineLocal(loop_variable, element);
-	}
-	LoweredValues updated = body(header_carried);
+	LoweredValues updated = body(element, header_carried);
 	if (!updated.HasValue())
 	{
 		return updated;
@@ -611,10 +615,17 @@ Lowering::LoweredValues Lowering::FunctionLowering::LowerLoop(const MarmotExpres
 Lowering::Lowered Lowering::FunctionLowering::LowerFor(const MarmotExpression::For& for_expression)
 {
 	const LoopKind kind = LoopKindOf(for_expression.m_is_array_iteration, for_expression.m_is_iterable_iteration, for_expression.m_iterable_item_type, for_expression.m_iterable_next_type, for_expression.m_iterable_some_tag);
-	return LowerLoop(*for_expression.m_range, kind, for_expression.m_loop_binding, {}, [&](std::vector<MarmotIRValueId> carried) -> LoweredValues
+	return LowerLoop
+	(
+		*for_expression.m_range, kind, {},
+		[&](MarmotIRValueId element, std::vector<MarmotIRValueId> carried) -> LoweredValues
 		{
-			return Lower(*for_expression.m_body).Transform([&carried](MarmotIRValueId) { return carried; });
-		}, for_expression.m_for_keyword)
+			return LowerPattern(*for_expression.m_pattern, element, MarmotCompiler::None)
+				.AndThen([&]() { return Lower(*for_expression.m_body); })
+				.Transform([&carried](MarmotIRValueId) { return carried; });
+		},
+		for_expression.m_for_keyword
+	)
 		.Transform([this](std::vector<MarmotIRValueId>)
 		{
 			return m_builder.ConstUnit();
@@ -632,10 +643,13 @@ Lowering::Lowered Lowering::FunctionLowering::LowerComprehension(const MarmotExp
 	(
 		*comprehension.m_range,
 		kind,
-		comprehension.m_loop_binding,
 		{ empty },
-		[&](std::vector<MarmotIRValueId> carried) -> LoweredValues
+		[&](MarmotIRValueId item, std::vector<MarmotIRValueId> carried) -> LoweredValues
 		{
+			if (comprehension.m_loop_binding)
+			{
+				DefineLocal(comprehension.m_loop_binding, item);
+			}
 			return Lower(*comprehension.m_transform_expr)
 				.Transform([&](MarmotIRValueId element)
 				{

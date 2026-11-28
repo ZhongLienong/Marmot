@@ -1,0 +1,28 @@
+module DestructuringBindings
+import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+
+type Entry<T> = {
+    item: T,
+    note: Text
+};
+
+def MakeTuple = fn(calls: Ref<Int>) -> (Text, (Int, Int)) => {
+    calls := *calls + 1;
+    ("tuple", (2, 3))
+};
+
+def calls = ref 0;
+
+def (label, (left, right)) = MakeTuple(calls);
+
+def Entry { item = sum, .. } = Entry(left + right, "ignored");
+IO::PrintLine(label ++ ": " ++ (sum as Text));
+IO::PrintLine(*calls as Text);
+
+def Pick = fn<T>(entry: Entry<(T, Int)>) -> fn() -> T => {
+    def Entry { item = (value, _), .. } = entry;
+    fn() -> T => value
+};
+
+def pick = Pick(Entry(("record", 7), "ignored"));
+IO::PrintLine(pick());

@@ -110,16 +110,16 @@ private:
 		ParseContext(TokenStream&& tokens, std::string_view file_name, const std::vector<std::string>& source_lines, const ModuleImports& imports, const ModuleDeclaration* module_decl);
 	};
 
-	// A `def` whose initializer is being parsed. Until it finishes, the name has
-	// no value, so a read at the same function depth would read nothing; a read
-	// deeper than that is inside a function body, which runs later, and is how a
-	// definition calls itself.
+	// A `def` whose initializer is being parsed. Ordinary bindings may refer to
+	// themselves from a nested function. Local destructuring binds its names
+	// only once the entire value has been checked.
 	struct PendingDefinition
 	{
 		std::string m_name;
 		LexicalFunctionId m_function;
+		MarmotCompiler::Optional<BindingId> m_pattern_binding;
 
-		PendingDefinition(std::string name, LexicalFunctionId function);
+		PendingDefinition(std::string name, LexicalFunctionId function, MarmotCompiler::Optional<BindingId> pattern_binding = MarmotCompiler::None);
 	};
 
 	// A top-level definition: which statement makes it, and whether it is a
@@ -723,15 +723,23 @@ private:
 
 	MarmotResult::ExpressionResult ParseCaseExpression(Token& keyword);
 
-	MarmotResult::PatternResult ParsePattern();
+	enum class PatternContext
+	{
+		Match,
+		Binding,
+	};
+
+	static bool StartsDestructuring(Token::Name first, Token::Name next);
+
+	MarmotResult::PatternResult ParsePattern(PatternContext context = PatternContext::Match);
 
 	MarmotResult::PatternResult ParseAlternatives();
 
-	MarmotResult::PatternResult ParsePrimaryPattern();
+	MarmotResult::PatternResult ParsePrimaryPattern(PatternContext context = PatternContext::Match);
 
 	MarmotResult::PatternResult ParseBindingPattern(Token&& name);
 
-	MarmotResult::PatternResult ParseRecordPattern(Token&& name);
+	MarmotResult::PatternResult ParseRecordPattern(Token&& name, PatternContext context);
 
 	MarmotResult::PatternResult ParseNumericLiteralPattern();
 

@@ -37,7 +37,7 @@ namespace
 
 		void operator()(const MarmotStatement::VariableDefinition& def, int depth = 0) const;
 
-		void operator()(const MarmotStatement::TupleDefinition& def_tuple, int depth = 0) const;
+		void operator()(const MarmotStatement::PatternDefinition& definition, int depth = 0) const;
 
 		void operator()(const MarmotStatement::FunctionDefinition& defun, int depth = 0) const;
 
@@ -190,20 +190,13 @@ void PrintAbstractSyntaxTree::operator()(const MarmotStatement::VariableDefiniti
 	PrintWithIndentation(depth, "}");
 }
 
-void PrintAbstractSyntaxTree::operator()(const MarmotStatement::TupleDefinition& def_tuple, int depth) const
+void PrintAbstractSyntaxTree::operator()(const MarmotStatement::PatternDefinition& definition, int depth) const
 {
-	PrintWithIndentation(depth, "DefineTuple {");
-	PrintWithIndentation(depth + 1, "Names: ");
-	std::ranges::for_each
-	(
-		def_tuple.m_names,
-		[depth, this](const Token& name)
-		{
-			PrintWithIndentation(depth + 2, name.m_lexeme);
-		}
-	);
+	PrintWithIndentation(depth, "DefinePattern {");
+	PrintWithIndentation(depth + 1, "Pattern: ");
+	Visit(definition.m_pattern, depth + 2);
 	PrintWithIndentation(depth + 1, "Value: ");
-	Visit(def_tuple.m_value, depth + 2);
+	Visit(definition.m_value, depth + 2);
 	PrintWithIndentation(depth, "}");
 }
 
@@ -556,7 +549,8 @@ void PrintAbstractSyntaxTree::operator()(const MarmotExpression::Case& case_expr
 void PrintAbstractSyntaxTree::operator()(const MarmotExpression::For& for_expr, int depth) const
 {
 	PrintWithIndentation(depth, "For {");
-	PrintWithIndentation(depth + 1, "Variable: " + std::string(for_expr.m_loop_variable.m_lexeme));
+	PrintWithIndentation(depth + 1, "Pattern: ");
+	Visit(for_expr.m_pattern, depth + 2);
 	PrintWithIndentation(depth + 1, "Range: ");
 	Visit(for_expr.m_range, depth + 2);
 	PrintWithIndentation(depth + 1, "Body: ");

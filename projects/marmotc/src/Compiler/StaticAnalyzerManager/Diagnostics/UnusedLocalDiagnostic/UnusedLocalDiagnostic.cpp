@@ -76,16 +76,6 @@ void UnusedLocalDiagnostic::operator()(MarmotStatement::VariableDefinition& def)
 	VisitExpression(def.m_value);
 }
 
-void UnusedLocalDiagnostic::operator()(MarmotStatement::TupleDefinition& def_tuple)
-{
-	for (std::size_t index = 0u; index < def_tuple.m_names.size(); index += 1u)
-	{
-		RegisterBinding(def_tuple.m_names[index], def_tuple.m_bindings[index]);
-	}
-
-	VisitExpression(def_tuple.m_value);
-}
-
 void UnusedLocalDiagnostic::operator()(MarmotStatement::FunctionDefinition& defun)
 {
 	RegisterBinding(defun.m_name, defun.m_binding);
@@ -135,4 +125,9 @@ void UnusedLocalDiagnostic::operator()(MarmotExpression::Block& block)
 void UnusedLocalDiagnostic::operator()(MarmotExpression::Case& case_expr)
 {
 	InScope([&]() { MarmotAbstractSyntaxTreeWalker::operator()(case_expr); });
+}
+
+void UnusedLocalDiagnostic::operator()(MarmotExpression::For& for_expr)
+{
+	InScope([&]() { DiagnosticPass::operator()(for_expr); });
 }

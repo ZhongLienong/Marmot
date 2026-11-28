@@ -150,16 +150,26 @@ MarmotResult::ExpressionResult Parser::ResolveQualifiedName(const Token& name_to
 			RecordTopLevelReference(name_token);
 			return std::make_unique<MarmotExpression>(MarmotExpression::NameAccess(name_token, MarmotExpression::NameContext::Global(), &name_token));
 		}
+
+		const bool initializing_pattern_binding = std::ranges::any_of
+		(
+			m_state.m_pending_definitions,
+			[&find_result](const PendingDefinition& pending)
+			{
+				return pending.m_pattern_binding.HasValue() && pending.m_pattern_binding.Value() == find_result->second;
+			}
+		);
+		if (initializing_pattern_binding)
+		{
+			return MarmotCompiler::Failure(GenerateParserError(std::format("'{}' is unavailable inside its own destructuring initializer.", name_token.m_lexeme), name_token));
+		}
+
 		// Local
-		else if (IsLocalName(find_result))
+		if (IsLocalName(find_result))
 		{
 			return std::make_unique<MarmotExpression>(MarmotExpression::NameAccess(name_token, MarmotExpression::NameContext::Local(find_result->second), &name_token));
 		}
-		// Capture
-		else
-		{
-			return std::make_unique<MarmotExpression>(MarmotExpression::NameAccess(name_token, MarmotExpression::NameContext::Capture(find_result->second), &name_token));
-		}
+		return std::make_unique<MarmotExpression>(MarmotExpression::NameAccess(name_token, MarmotExpression::NameContext::Capture(find_result->second), &name_token));
 	}
 
 	// Defined further down this module.
@@ -1141,46 +1151,40 @@ MarmotResult::ExpressionResult Parser::ParseBlockExpression()
 
 MarmotResult::ExpressionResult Parser::ParseForExpression()
 {
-	Token& for_keyword = Previous();
+	const Token for_keyword = Previous();
 
-	if (!Match(Token::Name::IDENTIFIER_LITERAL))
-	{
-		return MarmotCompiler::Failure(GenerateParserError("Expected identifier after 'for'.", Peek(0)));
-	}
-	Token loop_variable = Previous();
-
-	if (!Match(Token::Name::IN))
-	{
-		return MarmotCompiler::Failure(GenerateParserError("Expected 'in' after loop variable.", Peek(0)));
-	}
-	Token in_keyword = Previous();
-
-	return ParseExpression()
-		.AndThen
-		(
-			[&for_keyword, &loop_variable, &in_keyword, this](std::unique_ptr<MarmotExpression>&& range)->MarmotResult::ExpressionResult
+	return InScope
+	(
+		[&]() -> MarmotResult::ExpressionResult
+		{
+			MarmotResult::PatternResult pattern = ParsePattern(PatternContext::Binding);
+			if (!pattern.HasValue())
 			{
-				return InScope
-				(
-					[&]() -> MarmotResult::ExpressionResult
-					{
-						const BindingId loop_binding = RegisterLocalBinding(loop_variable.m_lexeme).ValueOr(nullptr);
+				return MarmotCompiler::Failure(std::move(pattern.Error()));
+			}
 
-						return ParseExpression()
-							.AndThen
-							(
-								[&for_keyword, &loop_variable, &in_keyword, range = std::move(range), loop_binding](std::unique_ptr<MarmotExpression>&& body) mutable ->MarmotResult::ExpressionResult
-								{
-									std::unique_ptr<MarmotExpression> for_expr = std::make_unique<MarmotExpression>(MarmotExpression::For(for_keyword, loop_variable, in_keyword, std::move(range), std::move(body)));
-									MarmotExpression::For& for_expr_ref = for_expr->GetExpression<MarmotExpression::For>();
-									for_expr_ref.m_loop_binding = loop_binding;
-									return for_expr;
-								}
-							);
-					}
-				);
-}
-		);
+			MarmotResult::TokenResult in_keyword = Consume(Token::Name::IN, "Expected 'in' after loop binding.");
+			if (!in_keyword.HasValue())
+			{
+				return MarmotCompiler::Failure(std::move(in_keyword.Error()));
+			}
+
+			// The iterable is evaluated outside the scope of the loop's bindings.
+			Scope bindings = std::move(m_state.m_scopes.back());
+			m_state.m_scopes.pop_back();
+			MarmotResult::ExpressionResult range = ParseExpression();
+			if (!range.HasValue())
+			{
+				return range;
+			}
+			m_state.m_scopes.push_back(std::move(bindings));
+
+			return ParseExpression().Transform([&](std::unique_ptr<MarmotExpression>&& body)
+			{
+				return std::make_unique<MarmotExpression>(MarmotExpression::For(for_keyword, std::move(pattern.Value()), in_keyword.Value(), std::move(range.Value()), std::move(body)));
+			});
+		}
+	);
 }
 
 Parser::ArrayComprehensionProbe Parser::ProbeArrayComprehension()
