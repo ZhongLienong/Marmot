@@ -10,7 +10,7 @@ use Option.
 }
 public export { Spawn, Join, MakeChannel, Send, Receive, Close, IsDone, Cancel, WorkerError, JoinedOrPanic, ParallelMap }
 
-// Spawn, Send, Close, IsDone and Cancel are each one instruction of the VM, declared
+// Spawn, Close, IsDone and Cancel are each one instruction of the VM, declared
 // as a `foreign` with no library whose symbol names the instruction: a primitive. A
 // primitive is called like a function, but it is not a value.
 //
@@ -48,8 +48,10 @@ foreign "MARMOT_PRIMITIVE_ChannelNew" ChannelNew: fn(Int) -> Channel<T>;
 // Creates a bounded channel for transferable values. Capacities below 1 become 1.
 def MakeChannel = fn<T>(capacity: Int) -> Channel<T> where Transferable<T> => ChannelNew(capacity);
 
+foreign "MARMOT_PRIMITIVE_ChannelSend" SendRaw: fn(Channel<T>, T) -> Bool;
+
 // Waits for space and sends the value. Returns false if the channel is closed.
-foreign "MARMOT_PRIMITIVE_ChannelSend" Send: fn(Channel<T>, T) -> Bool;
+def Send = fn<T>(channel: Channel<T>, value: T) -> Bool where Transferable<T> => SendRaw(channel, value);
 
 // Waits for a value and returns None after the channel is closed and drained.
 def Receive = fn<T>(channel: Channel<T>) -> Option<T> => match ReceiveRaw(channel) with

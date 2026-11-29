@@ -86,9 +86,10 @@ Using a worker handle reached through a global from a different VM raises
 ## Concurrency Functions
 
 Workers and channels are created with functions from `MarmotPrelude/Concurrency.mmt`.
-Most are primitives, each one instruction of the VM, which the module declares as a
-`foreign` with no library and exports like anything else, so `use Concurrency.{ Spawn }`
-works. A primitive is called like a function, but it is not a value:
+The module declares its VM primitives with `foreign` and no library. It exports some
+primitives directly, so `use Concurrency.{ Spawn }` works. A primitive can only be
+called directly. Ordinary functions such as `Send` and `Receive` can also be passed
+as values:
 
 ```marmot-test name=multicore/concurrency_surface path=.doc_example_multicore_surface.mmt module=MulticoreConcurrencySurface
 import { Concurrency, Result }
@@ -119,7 +120,8 @@ Concurrency::Close(ch);
   element type from context, so annotate the binding: `def ch : Channel<Int> = ...`.
   It is ordinary Marmot, `where Transferable<T>`, over a primitive the module keeps
   to itself.
-- `Concurrency::Send(ch, value)` is a primitive. `Concurrency::Receive(ch)` wraps a private primitive and returns `Option<T>`.
+- `Concurrency::Send(ch, value)` and `Concurrency::Receive(ch)` wrap private primitives.
+  `Send` requires `Transferable<T>` and returns `Bool`. `Receive` returns `Option<T>`.
 
 Auxiliary operations: `Concurrency::Close(ch)`, `Concurrency::IsDone(w)`,
 `Concurrency::Cancel(w)`. Like `Spawn`, they are primitives declared in

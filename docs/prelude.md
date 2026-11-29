@@ -21,7 +21,7 @@ Complete `.mmt` source files still need an explicit `module` declaration even wh
 - `Json.mmt` parses and encodes JSON using a `Json` union and typed errors. `JNumber` stores the exact numeric spelling as `Text`. Objects store ordered key-value pairs, including duplicate keys. Syntax errors report a zero-based code-point offset, and container nesting is limited to 256 levels.
 - `Panic.mmt` contains the simple panic helper used by many tests and examples.
 - References are part of the language: `Ref<T>` and the `ref`, `*` and `:=` forms need no import. See [References](type-system.md#references).
-- `Concurrency.mmt` exports the VM primitives `Spawn`, `Send`, `Close`, `IsDone`, and `Cancel`. `MakeChannel` is a Marmot function over a private primitive with `where Transferable<T>`. `Join` and `Receive` are Marmot functions that construct `Result<T, WorkerError>` and `Option<T>` from private primitive outcomes. `WorkerError` has `Cancelled` and `Failed(Text)` variants. `JoinedOrPanic` treats worker failure as fatal, and `ParallelMap` maps over chunks using `Spawn` and `Join`.
+- `Concurrency.mmt` exports the VM primitives `Spawn`, `Close`, `IsDone`, and `Cancel`. `MakeChannel` and `Send` are Marmot functions over private primitives with `where Transferable<T>`. `Join` and `Receive` are Marmot functions that construct `Result<T, WorkerError>` and `Option<T>` from private primitive outcomes. `WorkerError` has `Cancelled` and `Failed(Text)` variants. `JoinedOrPanic` treats worker failure as fatal, and `ParallelMap` maps over chunks using `Spawn` and `Join`.
 
 ## Helper and Typeclass Modules
 
