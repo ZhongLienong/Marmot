@@ -1,0 +1,64 @@
+module ChannelReceiveAny
+import { Concurrency, DateTime, IO, Result, System }
+
+use Concurrency.
+{
+    ChannelSelection,
+    WorkerError
+}
+
+def Show = fn(selection: ChannelSelection<Int>) -> Unit => match selection with
+    case ChannelSelection::Received(index, value) => IO::PrintLine("received " ++ (index as Text) ++ ": " ++ (value as Text))
+    case ChannelSelection::Closed(index) => IO::PrintLine("closed " ++ (index as Text))
+    case ChannelSelection::TimedOut() => IO::PrintLine("timed out");
+
+def first: Channel<Int> = Concurrency::MakeChannel(1);
+
+def second: Channel<Int> = Concurrency::MakeChannel(1);
+
+def channels = [first, second, second];
+
+def SendLater = fn(channel: Channel<Int>) -> Bool => {
+    System::Sleep(15);
+    Concurrency::Send(channel, 42)
+};
+
+def worker = Concurrency::Spawn(second, SendLater);
+Show(Concurrency::ReceiveAny(channels, DateTime::NowMonotonicNanos() + 2000000000));
+Concurrency::JoinedOrPanic(Concurrency::Join(worker));
+
+Concurrency::Send(first, 1);
+Concurrency::Send(second, 2);
+Show(Concurrency::ReceiveAny(channels, 0));
+Show(Concurrency::ReceiveAny(channels, 0));
+Show(Concurrency::ReceiveAny(channels, 0));
+
+def ready: Channel<Int> = Concurrency::MakeChannel(1);
+
+def Wait = fn(inputs: Array<Channel<Int>>, signal: Channel<Int>) -> Int => {
+    Concurrency::Send(signal, 1);
+    Concurrency::ReceiveAny(inputs, DateTime::NowMonotonicNanos() + 2000000000);
+    0
+};
+
+def waiter = Concurrency::Spawn((channels, ready), Wait);
+Concurrency::Receive(ready);
+System::Sleep(15);
+Concurrency::Cancel(waiter);
+match Concurrency::Join(waiter) with
+    case Result::Result::Err(WorkerError::Cancelled()) => IO::PrintLine("wait cancelled")
+    case _ => IO::PrintLine("wait completed");
+
+def CloseLater = fn(channel: Channel<Int>) -> Unit => {
+    System::Sleep(15);
+    Concurrency::Close(channel);
+};
+
+def closer = Concurrency::Spawn(second, CloseLater);
+Show(Concurrency::ReceiveAny(channels, DateTime::NowMonotonicNanos() + 2000000000));
+Concurrency::JoinedOrPanic(Concurrency::Join(closer));
+
+def empty: Array<Channel<Int>> = [];
+Show(Concurrency::ReceiveAny(empty, DateTime::NowMonotonicNanos() + 10000000));
+Concurrency::Close(first);
+Concurrency::Close(ready);

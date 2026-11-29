@@ -74,6 +74,18 @@ namespace
 		const std::vector<std::vector<std::shared_ptr<MarmotType>>> fields = FieldsByTag(outcome->GetType<MarmotType::UnionType>());
 		return fields.size() == 2u && fields[0u].empty() && fields[1u].size() == 1u && *fields[1u][0u] == *value;
 	}
+
+	bool IsChannelSelectionOutcome(const std::shared_ptr<MarmotType>& outcome, const std::shared_ptr<MarmotType>& value)
+	{
+		if (!outcome->IsType<MarmotType::UnionType>())
+		{
+			return false;
+		}
+		const std::vector<std::vector<std::shared_ptr<MarmotType>>> fields = FieldsByTag(outcome->GetType<MarmotType::UnionType>());
+		return fields.size() == 3u && fields[0u].empty()
+			&& fields[1u].size() == 1u && fields[1u][0u]->IsType<MarmotType::IntegerType>()
+			&& fields[2u].size() == 2u && *fields[2u][0u] == *value && fields[2u][1u]->IsType<MarmotType::IntegerType>();
+	}
 }
 
 void TypeChecker::ApplyTransferableParameterConstraints(MarmotType::FunctionType& signature)
@@ -1184,6 +1196,7 @@ MarmotCompiler::Optional<CompilerError> TypeChecker::CheckPrimitiveDeclaration(c
 		case MarmotPrimitive::ChannelNew:
 			return { takes_one && params[0u]->IsType<MarmotType::IntegerType>() && result->IsType<MarmotType::ChannelType>(), "fn(Int) -> Channel<T>" };
 		case MarmotPrimitive::ChannelClose:
+		case MarmotPrimitive::ChannelDiscard:
 			return { takes_one && params[0u]->IsType<MarmotType::ChannelType>() && result->IsType<MarmotType::UnitType>(), "fn(Channel<T>) -> Unit" };
 		case MarmotPrimitive::ChannelSend:
 			return
@@ -1200,6 +1213,17 @@ MarmotCompiler::Optional<CompilerError> TypeChecker::CheckPrimitiveDeclaration(c
 					&& IsReceiveOutcome(result, params[0u]->GetType<MarmotType::ChannelType>().m_element_type),
 				"fn(Channel<T>) -> R, a union whose member 0 holds nothing and member 1 holds T"
 			};
+		case MarmotPrimitive::ChannelReceiveAny:
+		{
+			const bool has_parameters = params.size() == 2u && params[0u]->IsType<MarmotType::ArrayType>() && params[1u]->IsType<MarmotType::IntegerType>();
+			const std::shared_ptr<MarmotType> channels = has_parameters ? params[0u]->GetType<MarmotType::ArrayType>().m_element_type : nullptr;
+			return
+			{
+				channels != nullptr && channels->IsType<MarmotType::ChannelType>()
+					&& IsChannelSelectionOutcome(result, channels->GetType<MarmotType::ChannelType>().m_element_type),
+				"fn(Array<Channel<T>>, Int) -> R, a union whose members hold nothing, Int, and (T, Int), in that order"
+			};
+		}
 		case MarmotPrimitive::WorkerIsDone:
 		case MarmotPrimitive::WorkerCancel:
 			return { takes_one && params[0u]->IsType<MarmotType::WorkerType>() && result->IsType<MarmotType::BoolType>(), "fn(Worker<T>) -> Bool" };

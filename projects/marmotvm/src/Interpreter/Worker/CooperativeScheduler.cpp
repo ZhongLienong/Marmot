@@ -24,6 +24,7 @@ ChannelOpStatus CooperativeScheduler::Send(MarmotInteger id, int channel, Transf
 	else if (status == ChannelOpStatus::Ok)
 	{
 		WakeOneLocked({ WorkerWait::Kind::ChannelReceive, channel });
+		WakeAllLocked({ WorkerWait::Kind::ChannelSelect, channel });
 	}
 	return status;
 }
@@ -43,12 +44,43 @@ ChannelReceiveResult CooperativeScheduler::Receive(MarmotInteger id, int channel
 	return result;
 }
 
-void CooperativeScheduler::Close(int channel)
+ChannelSelectionResult CooperativeScheduler::ReceiveAnyUntil(MarmotInteger id, std::span<const int> channels, Clock::time_point deadline, const std::stop_token& stop)
 {
 	const std::lock_guard<std::mutex> lock(m_mutex);
-	m_channels.Close(channel);
+	ChannelSelectionResult result = m_channels.TryReceiveAny(channels, stop);
+	if (result.m_receive.m_status == ChannelOpStatus::Ok)
+	{
+		WakeOneLocked({ WorkerWait::Kind::ChannelSend, channels[result.m_index] });
+	}
+	else if (result.m_receive.m_status == ChannelOpStatus::WouldBlock)
+	{
+		if (deadline <= Clock::now())
+		{
+			result.m_receive.m_status = ChannelOpStatus::TimedOut;
+		}
+		else
+		{
+			ParkLocked(id, deadline, stop);
+			if (const WaitingWorkers::iterator waiting = m_waiting_workers.find(id); waiting != m_waiting_workers.end())
+			{
+				waiting->second.m_channels.reserve(channels.size());
+				for (int channel : channels)
+				{
+					waiting->second.m_channels.push_back(m_waiting.emplace(WorkerWait{ WorkerWait::Kind::ChannelSelect, channel }, id));
+				}
+			}
+		}
+	}
+	return result;
+}
+
+void CooperativeScheduler::Close(int channel, bool discard)
+{
+	const std::lock_guard<std::mutex> lock(m_mutex);
+	m_channels.Close(channel, discard);
 	WakeAllLocked({ WorkerWait::Kind::ChannelSend, channel });
 	WakeAllLocked({ WorkerWait::Kind::ChannelReceive, channel });
+	WakeAllLocked({ WorkerWait::Kind::ChannelSelect, channel });
 }
 
 void CooperativeScheduler::Enqueue(MarmotInteger id, size_t lane)
@@ -87,7 +119,7 @@ void CooperativeScheduler::ParkLocked(MarmotInteger id, WorkerSuspension suspens
 		EnqueueLocked(id);
 		return;
 	}
-	m_waiting_workers.emplace(id, m_waiting.emplace(suspension, id));
+	m_waiting_workers.emplace(id, ParkedWorker{ m_waiting.emplace(suspension, id), {} });
 }
 
 void CooperativeScheduler::WakeOne(WorkerWait event)
@@ -107,10 +139,9 @@ void CooperativeScheduler::WakeOneLocked(WorkerWait event)
 
 void CooperativeScheduler::WakeAllLocked(WorkerWait event)
 {
-	auto [waiter, end] = m_waiting.equal_range(event);
-	while (waiter != end)
+	for (WaitQueue::iterator waiter = m_waiting.lower_bound(event); waiter != m_waiting.end() && waiter->first == WorkerSuspension(event); waiter = m_waiting.lower_bound(event))
 	{
-		WakeLocked(waiter++);
+		WakeLocked(waiter);
 	}
 }
 
@@ -119,7 +150,7 @@ void CooperativeScheduler::WakeWorker(MarmotInteger id)
 	const std::lock_guard<std::mutex> lock(m_mutex);
 	if (const WaitingWorkers::iterator waiter = m_waiting_workers.find(id); waiter != m_waiting_workers.end())
 	{
-		const WorkerWait* event = std::get_if<WorkerWait>(&waiter->second->first);
+		const WorkerWait* event = std::get_if<WorkerWait>(&waiter->second.m_primary->first);
 		if (event != nullptr && event->m_kind == WorkerWait::Kind::NativeProcess)
 		{
 			if (!m_processes.CancelQueued(id))
@@ -129,7 +160,7 @@ void CooperativeScheduler::WakeWorker(MarmotInteger id)
 			}
 			--m_pending_processes;
 		}
-		WakeLocked(waiter->second);
+		WakeLocked(waiter->second.m_primary);
 	}
 }
 
@@ -226,7 +257,12 @@ void CooperativeScheduler::EnqueueLocked(MarmotInteger id)
 void CooperativeScheduler::WakeLocked(WaitQueue::iterator waiter)
 {
 	const MarmotInteger id = waiter->second;
-	m_waiting_workers.erase(id);
-	m_waiting.erase(waiter);
+	const WaitingWorkers::iterator waiting = m_waiting_workers.find(id);
+	m_waiting.erase(waiting->second.m_primary);
+	for (WaitQueue::iterator event : waiting->second.m_channels)
+	{
+		m_waiting.erase(event);
+	}
+	m_waiting_workers.erase(waiting);
 	EnqueueLocked(id);
 }

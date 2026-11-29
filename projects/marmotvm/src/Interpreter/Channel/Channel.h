@@ -3,11 +3,13 @@
 #include "Interpreter/ValueTransfer/ValueTransfer.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stop_token>
 #include <unordered_map>
 
@@ -16,7 +18,8 @@ enum class ChannelOpStatus
 	Ok,
 	Closed,
 	Cancelled,
-	WouldBlock
+	WouldBlock,
+	TimedOut
 };
 
 enum class ChannelWait
@@ -31,6 +34,12 @@ struct ChannelReceiveResult
 	std::optional<TransferPayload> m_value = std::nullopt;
 };
 
+struct ChannelSelectionResult
+{
+	size_t m_index = 0u;
+	ChannelReceiveResult m_receive;
+};
+
 class Channel
 {
 public:
@@ -41,7 +50,7 @@ public:
 
 	ChannelReceiveResult Receive(std::stop_token stop_token, ChannelWait wait = ChannelWait::Blocking);
 
-	void Close();
+	void Close(bool discard = false);
 
 	bool IsDrained() const;
 
@@ -61,6 +70,8 @@ private:
 class ChannelRegistry
 {
 public:
+	using Clock = std::chrono::steady_clock;
+
 	ChannelRegistry() = default;
 	static ChannelRegistry& GetInstance();
 
@@ -70,7 +81,10 @@ public:
 
 	ChannelReceiveResult Receive(int channel_id, std::stop_token stop_token, ChannelWait wait = ChannelWait::Blocking);
 
-	void Close(int channel_id);
+	ChannelSelectionResult TryReceiveAny(std::span<const int> channels, const std::stop_token& stop);
+	ChannelSelectionResult ReceiveAnyUntil(std::span<const int> channels, Clock::time_point deadline, const std::stop_token& stop);
+
+	void Close(int channel_id, bool discard = false);
 
 	size_t GetChannelCount() const;
 
@@ -79,7 +93,10 @@ private:
 	mutable std::mutex m_mutex;
 	std::unordered_map<int, std::shared_ptr<Channel>> m_channels;
 	int m_next_id = 1;
+	std::mutex m_selection_mutex;
+	std::condition_variable_any m_selection_changed;
 
+	void NotifySelectors();
 	std::shared_ptr<Channel> FindChannel(int channel_id) const;
 
 	void EraseIfDrained(int channel_id, const std::shared_ptr<Channel>& channel);

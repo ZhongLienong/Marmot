@@ -31,6 +31,10 @@ namespace
 			return MarmotIROp::Send;
 		case MarmotPrimitive::ChannelReceive:
 			return MarmotIROp::Receive;
+		case MarmotPrimitive::ChannelReceiveAny:
+			return MarmotIROp::ReceiveAny;
+		case MarmotPrimitive::ChannelDiscard:
+			return MarmotIROp::ChannelDiscard;
 		case MarmotPrimitive::WorkerIsDone:
 			return MarmotIROp::WorkerIsDone;
 		case MarmotPrimitive::WorkerCancel:

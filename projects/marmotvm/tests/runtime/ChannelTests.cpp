@@ -130,3 +130,16 @@ TEST_CASE("Registry erases an empty channel on close", "[channel][registry]")
 
 	REQUIRE(registry.Send(channel_id, Message(0u), std::stop_token{}) == ChannelOpStatus::Closed);
 }
+
+TEST_CASE("Discard reclaims a closed channel with unread values", "[channel][registry]")
+{
+	ChannelRegistry registry;
+	const int id = registry.CreateChannel(1);
+	REQUIRE(registry.Send(id, Message(7u), {}) == ChannelOpStatus::Ok);
+	registry.Close(id);
+	REQUIRE(registry.GetChannelCount() == 1u);
+
+	registry.Close(id, true);
+	REQUIRE(registry.GetChannelCount() == 0u);
+	REQUIRE(registry.Receive(id, {}).m_status == ChannelOpStatus::Closed);
+}

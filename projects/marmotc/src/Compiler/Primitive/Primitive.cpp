@@ -24,7 +24,7 @@ MarmotCompiler::Optional<MarmotPrimitive> FindPrimitive(std::string_view symbol)
 			}
 		}
 	}
-	static constexpr std::array<PrimitiveSymbol, 8u> s_primitives =
+	static constexpr std::array<PrimitiveSymbol, 10u> s_primitives =
 	{{
 		{ "MARMOT_PRIMITIVE_Spawn", MarmotPrimitive::Spawn },
 		{ "MARMOT_PRIMITIVE_Join", MarmotPrimitive::Join },
@@ -32,6 +32,8 @@ MarmotCompiler::Optional<MarmotPrimitive> FindPrimitive(std::string_view symbol)
 		{ "MARMOT_PRIMITIVE_ChannelClose", MarmotPrimitive::ChannelClose },
 		{ "MARMOT_PRIMITIVE_ChannelSend", MarmotPrimitive::ChannelSend },
 		{ "MARMOT_PRIMITIVE_ChannelReceive", MarmotPrimitive::ChannelReceive },
+		{ "MARMOT_PRIMITIVE_ChannelReceiveAny", MarmotPrimitive::ChannelReceiveAny },
+		{ "MARMOT_PRIMITIVE_ChannelDiscard", MarmotPrimitive::ChannelDiscard },
 		{ "MARMOT_PRIMITIVE_WorkerIsDone", MarmotPrimitive::WorkerIsDone },
 		{ "MARMOT_PRIMITIVE_WorkerCancel", MarmotPrimitive::WorkerCancel },
 	}};

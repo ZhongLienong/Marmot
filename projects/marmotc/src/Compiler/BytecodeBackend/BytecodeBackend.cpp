@@ -1860,8 +1860,18 @@ namespace
 				EmitByte(OpCode::CHANNEL_RECEIVE, line);
 				EmitOperand(Kind(GenericTypes::RepresentationOf(m_function.TypeOf(instruction.m_operands.front()))->GetType<MarmotType::ChannelType>().m_element_type), line);
 				return {};
+			case MarmotIROp::ReceiveAny:
+			{
+				const TypeRef channels = GenericTypes::RepresentationOf(m_function.TypeOf(instruction.m_operands.front()))->GetType<MarmotType::ArrayType>().m_element_type;
+				EmitByte(OpCode::CHANNEL_RECEIVE_ANY, line);
+				EmitOperand(Kind(GenericTypes::RepresentationOf(channels)->GetType<MarmotType::ChannelType>().m_element_type), line);
+				return {};
+			}
 			case MarmotIROp::ChannelClose:
 				EmitByte(OpCode::CHANNEL_CLOSE, line);
+				return {};
+			case MarmotIROp::ChannelDiscard:
+				EmitByte(OpCode::CHANNEL_DISCARD, line);
 				return {};
 			case MarmotIROp::WorkerIsDone:
 				EmitByte(OpCode::WORKER_IS_DONE, line);

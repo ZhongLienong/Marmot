@@ -15,6 +15,8 @@ enum class MarmotPrimitive
 	ChannelClose,
 	ChannelSend,
 	ChannelReceive,
+	ChannelReceiveAny,
+	ChannelDiscard,
 	WorkerIsDone,
 	WorkerCancel,
 #define MARMOT_BINARY_OPERATOR(token, name, integer, shift) name,

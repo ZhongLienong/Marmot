@@ -22,7 +22,8 @@ public:
 	int CreateChannel(MarmotInteger capacity);
 	ChannelOpStatus Send(MarmotInteger id, int channel, TransferPayload&& message, const std::stop_token& stop);
 	ChannelReceiveResult Receive(MarmotInteger id, int channel, const std::stop_token& stop);
-	void Close(int channel);
+	ChannelSelectionResult ReceiveAnyUntil(MarmotInteger id, std::span<const int> channels, Clock::time_point deadline, const std::stop_token& stop);
+	void Close(int channel, bool discard = false);
 
 	void Enqueue(MarmotInteger id, size_t lane);
 	void FinishSlice(MarmotInteger id, const std::optional<WorkerSuspension>& suspension);
@@ -40,7 +41,12 @@ private:
 	// The scheduler mutex covers the readiness check and parking for a join or
 	// channel operation. A woken VM goes back to the lane that last ran it.
 	using WaitQueue = std::multimap<WorkerSuspension, MarmotInteger>;
-	using WaitingWorkers = std::unordered_map<MarmotInteger, WaitQueue::iterator>;
+	struct ParkedWorker
+	{
+		WaitQueue::iterator m_primary;
+		std::vector<WaitQueue::iterator> m_channels;
+	};
+	using WaitingWorkers = std::unordered_map<MarmotInteger, ParkedWorker>;
 
 	void ParkLocked(MarmotInteger id, WorkerSuspension suspension, const std::stop_token& stop);
 	void EnqueueLocked(MarmotInteger id);

@@ -163,6 +163,8 @@ MARMOT_IR_SPECIAL(ChannelNew, Io, None)
 MARMOT_IR_SPECIAL(Send, Io, None)
 MARMOT_IR_SPECIAL(Receive, Io, None)
 MARMOT_IR_SPECIAL(ChannelClose, Io, None)
+MARMOT_IR_SPECIAL(ReceiveAny, Io, None)
+MARMOT_IR_SPECIAL(ChannelDiscard, Io, None)
 
 MARMOT_IR_TERMINATOR(Jump)
 MARMOT_IR_TERMINATOR(Branch)

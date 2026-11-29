@@ -6,6 +6,7 @@
 #include <atomic>
 #include <chrono>
 #include <compare>
+#include <condition_variable>
 #include <cstdint>
 #include <expected>
 #include <memory>
@@ -30,6 +31,7 @@ struct WorkerWait
 		Join,
 		ChannelSend,
 		ChannelReceive,
+		ChannelSelect,
 		NativeProcess
 	};
 
@@ -78,6 +80,8 @@ private:
 	using Outcome = std::expected<TransferPayload, WorkerError>;
 
 	void StartOnThread(WorkerRegistry& registry);
+	void StopForShutdown();
+	bool WaitForCompletion(const std::stop_token& stop);
 	std::optional<WorkerSuspension> Resume(WorkerRegistry& registry);
 	std::optional<Outcome> RunSlice(WorkerRegistry& registry);
 
@@ -92,6 +96,9 @@ private:
 	// Published when m_done is set, consumed once by JoinValue.
 	Outcome m_outcome;
 	std::atomic<bool> m_done{ false };
+	std::mutex m_completion_mutex;
+	std::condition_variable_any m_completed;
+	bool m_stopped_at_shutdown = false;
 	std::stop_source m_stop_source;
 	std::jthread m_thread;
 };
@@ -122,7 +129,7 @@ public:
 	CooperativeScheduler* GetScheduler() const noexcept { return m_scheduler; }
 	const StdlibWorkerErrorHooks* GetStdlibWorkerErrorHooks() const noexcept { return m_stdlib_worker_error_hooks; }
 
-	std::optional<MarmotInteger> SpawnWorker(Owner& owner, std::shared_ptr<const VmExecutable> executable, TransferPayload payload, bool result_is_pointer);
+	std::optional<MarmotInteger> SpawnWorker(Owner& owner, std::shared_ptr<const VmExecutable> executable, TransferPayload payload, bool result_is_pointer, const std::stop_token& stop);
 
 	std::optional<std::expected<TransferPayload, WorkerError>> JoinWorkerValue(MarmotInteger worker_id, MarmotInteger caller, const std::stop_token& stop);
 

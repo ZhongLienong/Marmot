@@ -66,10 +66,14 @@ ChannelReceiveResult Channel::Receive(std::stop_token stop_token, ChannelWait wa
 	return ChannelReceiveResult{ ChannelOpStatus::Ok, std::move(message) };
 }
 
-void Channel::Close()
+void Channel::Close(bool discard)
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
 	m_closed.store(true, std::memory_order_release);
+	if (discard)
+	{
+		m_queue.clear();
+	}
 	m_not_empty.notify_all();
 	m_not_full.notify_all();
 }
@@ -107,7 +111,12 @@ ChannelOpStatus ChannelRegistry::Send(int channel_id, TransferPayload&& message,
 	{
 		return ChannelOpStatus::Closed;
 	}
-	return channel->Send(std::move(message), std::move(stop_token), wait);
+	const ChannelOpStatus status = channel->Send(std::move(message), std::move(stop_token), wait);
+	if (status == ChannelOpStatus::Ok && wait == ChannelWait::Blocking)
+	{
+		NotifySelectors();
+	}
+	return status;
 }
 
 ChannelReceiveResult ChannelRegistry::Receive(int channel_id, std::stop_token stop_token, ChannelWait wait)
@@ -123,13 +132,54 @@ ChannelReceiveResult ChannelRegistry::Receive(int channel_id, std::stop_token st
 	return result;
 }
 
-void ChannelRegistry::Close(int channel_id)
+ChannelSelectionResult ChannelRegistry::TryReceiveAny(std::span<const int> channels, const std::stop_token& stop)
+{
+	if (stop.stop_requested())
+	{
+		return ChannelSelectionResult{ 0u, { ChannelOpStatus::Cancelled } };
+	}
+	for (size_t index = 0u; index < channels.size(); ++index)
+	{
+		ChannelReceiveResult result = Receive(channels[index], stop, ChannelWait::NonBlocking);
+		if (result.m_status != ChannelOpStatus::WouldBlock)
+		{
+			return ChannelSelectionResult{ index, std::move(result) };
+		}
+	}
+	return ChannelSelectionResult{ 0u, { ChannelOpStatus::WouldBlock } };
+}
+
+ChannelSelectionResult ChannelRegistry::ReceiveAnyUntil(std::span<const int> channels, Clock::time_point deadline, const std::stop_token& stop)
+{
+	std::unique_lock<std::mutex> lock(m_selection_mutex);
+	ChannelSelectionResult result;
+	const bool ready = m_selection_changed.wait_until(lock, stop, deadline, [&]()
+	{
+		result = TryReceiveAny(channels, stop);
+		return result.m_receive.m_status != ChannelOpStatus::WouldBlock;
+	});
+	if (!ready)
+	{
+		return ChannelSelectionResult{ 0u, { stop.stop_requested() ? ChannelOpStatus::Cancelled : ChannelOpStatus::TimedOut } };
+	}
+	return result;
+}
+
+void ChannelRegistry::NotifySelectors()
+{
+	// Pair with the readiness scan and wait so a send cannot slip between them.
+	const std::lock_guard<std::mutex> lock(m_selection_mutex);
+	m_selection_changed.notify_all();
+}
+
+void ChannelRegistry::Close(int channel_id, bool discard)
 {
 	std::shared_ptr<Channel> channel = FindChannel(channel_id);
 	if (channel != nullptr)
 	{
-		channel->Close();
+		channel->Close(discard);
 		EraseIfDrained(channel_id, channel);
+		NotifySelectors();
 	}
 }
 

@@ -27,6 +27,7 @@
 
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -542,9 +543,14 @@ MARMOT_NOINLINE bool VirtualMachine::ExecuteConcurrencyInstruction(VmOpCode inst
 			static_cast<void>(TerminateExecution(GenerateRuntimeError(RuntimeErrorCode::InvalidWorkerTransfer, payload.error(), GetLine())));
 			return false;
 		}
-		const std::optional<MarmotInteger> worker_id = m_worker_registry->SpawnWorker(m_worker_owner, m_owned_executable, std::move(*payload), result_is_pointer);
+		const std::optional<MarmotInteger> worker_id = m_worker_registry->SpawnWorker(m_worker_owner, m_owned_executable, std::move(*payload), result_is_pointer, m_stop_token);
 		if (!worker_id.has_value())
 		{
+			if (m_stop_token.stop_requested())
+			{
+				static_cast<void>(TerminateExecution(GenerateRuntimeError(RuntimeErrorCode::WorkerCancelled, "Worker cancelled.", GetLine())));
+				return false;
+			}
 			static_cast<void>(TerminateExecution(GenerateRuntimeError(RuntimeErrorCode::InvalidWorkerHandle, "Worker handle limit reached.", GetLine())));
 			return false;
 		}
@@ -572,6 +578,11 @@ MARMOT_NOINLINE bool VirtualMachine::ExecuteConcurrencyInstruction(VmOpCode inst
 		const std::optional<std::expected<TransferPayload, WorkerError>> joined = m_worker_registry->JoinWorkerValue(worker_id, m_scheduled_id, m_stop_token);
 		if (!joined.has_value())
 		{
+			if (scheduler == nullptr)
+			{
+				static_cast<void>(TerminateExecution(GenerateRuntimeError(RuntimeErrorCode::WorkerCancelled, "Worker cancelled.", GetLine())));
+				return false;
+			}
 			m_suspension = WorkerWait{ WorkerWait::Kind::Join, worker_id };
 			return false;
 		}
@@ -674,16 +685,70 @@ MARMOT_NOINLINE bool VirtualMachine::ExecuteConcurrencyInstruction(VmOpCode inst
 		Push(AllocateAggregate(MarmotTraceable::TraceableType::Union, std::span<const MarmotValue>(&value, 1uz), s_some_tag, payload_shape));
 		return true;
 	}
+	case VmOpCode::CHANNEL_RECEIVE_ANY:
+	{
+		static constexpr int s_timed_out_tag = 0;
+		static constexpr int s_closed_tag = 1;
+		static constexpr int s_received_tag = 2;
+		const uint16_t payload_shape = ReadByte(ip) != VmOpCode{ 0u } ? VM_FIRST_FIELD_SHAPE : VM_SCALAR_SHAPE;
+		const MarmotArray& inputs = m_value_stack_pointer[-2].GetPointer()->GetTraceable<MarmotArray>();
+		const auto nanos = std::chrono::nanoseconds(PeekValue().GetInteger());
+		const auto deadline = ChannelRegistry::Clock::time_point(std::chrono::duration_cast<ChannelRegistry::Clock::duration>(nanos));
+		std::vector<int> channels;
+		channels.reserve(static_cast<size_t>(inputs.GetLength()));
+		for (int index = 0; index < inputs.GetLength(); ++index)
+		{
+			channels.push_back(static_cast<int>(inputs[index].GetInteger()));
+		}
+
+		const ChannelSelectionResult result = scheduler == nullptr
+			? ChannelRegistry::GetInstance().ReceiveAnyUntil(channels, deadline, m_stop_token)
+			: scheduler->ReceiveAnyUntil(m_scheduled_id, channels, deadline, m_stop_token);
+		switch (result.m_receive.m_status)
+		{
+			case ChannelOpStatus::WouldBlock:
+				m_suspension = WorkerWait{ WorkerWait::Kind::ChannelSelect, 0 };
+				return false;
+			case ChannelOpStatus::Cancelled:
+				static_cast<void>(TerminateExecution(GenerateRuntimeError(RuntimeErrorCode::WorkerCancelled, "Worker cancelled.", GetLine())));
+				return false;
+			case ChannelOpStatus::TimedOut:
+				m_value_stack_pointer -= 2;
+				Push(EmptyUnion(s_timed_out_tag));
+				return true;
+			case ChannelOpStatus::Closed:
+			{
+				m_value_stack_pointer -= 2;
+				const MarmotValue index(static_cast<MarmotInteger>(result.m_index));
+				Push(AllocateAggregate(MarmotTraceable::TraceableType::Union, std::span<const MarmotValue>(&index, 1u), s_closed_tag, VM_SCALAR_SHAPE));
+				return true;
+			}
+			case ChannelOpStatus::Ok:
+			{
+				m_value_stack_pointer -= 2;
+				const std::array<MarmotValue, 2u> fields
+				{
+					ValueTransfer::Deserialize(result.m_receive.m_value.value(), *this),
+					MarmotValue(static_cast<MarmotInteger>(result.m_index))
+				};
+				Push(AllocateAggregate(MarmotTraceable::TraceableType::Union, fields, s_received_tag, payload_shape));
+				return true;
+			}
+		}
+		std::unreachable();
+	}
 	case VmOpCode::CHANNEL_CLOSE:
+	case VmOpCode::CHANNEL_DISCARD:
 	{
 		const int channel_id = static_cast<int>(Pop().GetInteger());
+		const bool discard = instruction == VmOpCode::CHANNEL_DISCARD;
 		if (scheduler != nullptr)
 		{
-			scheduler->Close(channel_id);
+			scheduler->Close(channel_id, discard);
 		}
 		else
 		{
-			ChannelRegistry::GetInstance().Close(channel_id);
+			ChannelRegistry::GetInstance().Close(channel_id, discard);
 		}
 		Push(MarmotValue());
 		return true;
@@ -3134,7 +3199,9 @@ int VirtualMachine::ExecuteInstructions() noexcept
 		MARMOT_HANDLER(CHANNEL_CREATE)
 		MARMOT_HANDLER(CHANNEL_SEND)
 		MARMOT_HANDLER(CHANNEL_RECEIVE)
+		MARMOT_HANDLER(CHANNEL_RECEIVE_ANY)
 		MARMOT_HANDLER(CHANNEL_CLOSE)
+		MARMOT_HANDLER(CHANNEL_DISCARD)
 		MARMOT_HANDLER(WORKER_IS_DONE)
 		MARMOT_HANDLER(WORKER_CANCEL)
 		{

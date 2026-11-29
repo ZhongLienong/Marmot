@@ -250,15 +250,19 @@ def check_invalid(tree: BuildTree, fixture: dict[str, object]) -> None:
 
 
 def check_public_union_order(tree: BuildTree) -> None:
-    declarations = {
-        "Option.mmt": "Option",
-        "Result.mmt": "Result",
-        "Concurrency.mmt": "WorkerError",
-        "Orderable.mmt": "Ordering",
-    }
+    declarations = (
+        ("Option.mmt", "Option"),
+        ("Result.mmt", "Result"),
+        ("Concurrency.mmt", "WorkerError"),
+        ("Concurrency.mmt", "TimedReceive"),
+        ("Concurrency.mmt", "ChannelSelection"),
+        ("Orderable.mmt", "Ordering"),
+    )
     fixtures = (
         "concurrency/success/join_returns_result.mmt",
         "concurrency/success/channel_close_unblock.mmt",
+        "concurrency/success/channel_receive_until.mmt",
+        "concurrency/success/channel_receive_any.mmt",
         "iter/success/pipeline.mmt",
         "typeclass/success/ordering_nan.mmt",
         "deriving/success/orderable.mmt",
@@ -267,7 +271,7 @@ def check_public_union_order(tree: BuildTree) -> None:
         root = Path(directory)
         prelude = root / "prelude"
         shutil.copytree(PRELUDE_DIR, prelude)
-        for relative, name in declarations.items():
+        for relative, name in declarations:
             path = prelude / relative
             source = path.read_text(encoding="utf-8")
             declaration = re.search(rf"(?m)^type {name}(?:<[^>]+>)?\s*=\s*([^;]+);", source)

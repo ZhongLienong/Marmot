@@ -86,10 +86,9 @@ Using a worker handle reached through a global from a different VM raises
 ## Concurrency Functions
 
 Workers and channels are created with functions from `MarmotPrelude/Concurrency.mmt`.
-The module declares its VM primitives with `foreign` and no library. It exports some
-primitives directly, so `use Concurrency.{ Spawn }` works. A primitive can only be
-called directly. Ordinary functions such as `Send` and `Receive` can also be passed
-as values:
+The module declares its VM primitives with `foreign` and no library. It exports
+`Spawn` directly, and the other operations as ordinary Marmot functions that can
+be passed as values when their types are known.
 
 ```marmot-test name=multicore/concurrency_surface path=.doc_example_multicore_surface.mmt module=MulticoreConcurrencySurface
 import { Concurrency, Result }
@@ -123,14 +122,19 @@ Concurrency::Close(ch);
 - `Concurrency::Send(ch, value)` and `Concurrency::Receive(ch)` wrap private primitives.
   `Send` requires `Transferable<T>` and returns `Bool`. `Receive` returns `Option<T>`.
 
-Auxiliary operations: `Concurrency::Close(ch)`, `Concurrency::IsDone(w)`,
-`Concurrency::Cancel(w)`. Like `Spawn`, they are primitives declared in
-`Concurrency.mmt`.
+Auxiliary operations include `Concurrency::Close(ch)`, `Concurrency::Discard(ch)`,
+`Concurrency::IsDone(w)`, and `Concurrency::Cancel(w)`.
 
 `Concurrency::ParallelMap(values, work, chunk_size)` maps `work` over `values` one
 worker per chunk. It is ordinary Marmot in `MarmotPrelude/Concurrency.mmt`, not a
 primitive: the per-chunk worker is a lambda that captured `work` and crosses
 with it.
+
+`Concurrency::TryParallelMap(values, work, max_workers)` uses at most
+`max_workers` workers, with a minimum limit of one, and preserves input order.
+It returns `Result<Array<B>, WorkerError>`. It joins chunks in input order.
+On the first failed join, it cancels and joins the remaining workers before
+returning that error.
 
 ## Worker Lifecycle
 
@@ -150,7 +154,7 @@ with it.
 3. **Cancel** requests cancellation through the worker's
    stop source. Running code checks for cancellation at loop back-edges, tail
    calls, returns, and after foreign calls return. In native-thread mode,
-   channel waits and `Sleep` observe the stop token. In cooperative mode the
+   joins, channel waits and `Sleep` observe the stop token. In cooperative mode the
    scheduler wakes a parked worker to observe cancellation, except when
    `RunProcess` has already started. Blocking stdin reads and synchronous
    third-party native calls run to completion before the worker can observe
@@ -203,9 +207,18 @@ Channels provide typed message passing between workers:
 - `Concurrency::Send(ch, value)` waits for space, sends the value, and returns `true`. A closed channel returns `false`.
 - `Concurrency::Receive(ch)` waits for a message and returns `Some(value)`. Once the channel is closed and drained, it returns `None()`.
 - `Concurrency::Close(ch)` — closes the channel, unblocks all waiters
+- `Concurrency::Discard(ch)` — closes the channel, drops buffered messages,
+  reclaims the channel, and wakes waiters.
+- `Concurrency::ReceiveUntil(ch, deadline)` returns `TimedReceive<T>`, with
+  `Received(value)`, `Closed()`, and `TimedOut()` outcomes.
+- `Concurrency::ReceiveAny(channels, deadline)` returns `ChannelSelection<T>`,
+  with `Received(index, value)`, `Closed(index)`, and `TimedOut()` outcomes.
+  It chooses the first ready channel in array order and consumes at most one
+  message. Remove a closed channel from later calls if it should stop winning.
 
-There is no bounded or non-blocking receive at the language level: a receive
-waits until a value arrives, the channel closes, or the worker is cancelled.
+Deadlines are absolute monotonic nanoseconds, using the clock returned by
+`DateTime::NowMonotonicNanos()`. A deadline at or before the current time
+makes an immediate attempt. An empty selection waits for its deadline.
 
 Native-thread mode uses stop-token-aware condition-variable waits. In
 cooperative mode the scheduler parks any VM whose send or receive would block
@@ -249,7 +262,7 @@ continues to manage its own heap, garbage collector, and stacks.
 
 None of the following is scheduled work.
 
-- Bounded and multi-channel waiting (`try_receive`, `select`, timeouts)
+- Deadline-aware joins and waiting on both workers and channels
 - Work stealing for automatic load balancing
 - Shared-memory opt-in for performance-critical workloads
 - `Future<T>` / `Promise<T>` as single-value channels

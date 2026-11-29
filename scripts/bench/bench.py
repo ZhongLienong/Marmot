@@ -61,8 +61,13 @@ def run_workload(exe: Path, workload: Path, prefix: bool) -> dict[str, float]:
         scratch = Path(directory)
         program = scratch / (workload.stem + ".mmc")
         plan = checkout_build_plan(scratch / "plan.json", ROOT, environment)
-        subprocess.run([str(exe), "build", str(workload), "-o", str(program), "--quiet", *plan],
-                       cwd=ROOT, env=environment, timeout=600, check=True, capture_output=True)
+        built = subprocess.run(
+            [str(exe), "build", str(workload), "-o", str(program), "--quiet", *plan],
+            cwd=ROOT, env=environment, timeout=600, capture_output=True, text=True,
+            encoding="utf-8", errors="replace",
+        )
+        if built.returncode != 0:
+            sys.exit(f"{exe} failed to compile {workload.name} (exit={built.returncode})\n{built.stdout}{built.stderr}")
         library_path = environment.get("MARMOT_LIBRARY_PATH")
         if library_path:
             environment["MARMOT_LIBRARY_PATH"] = os.pathsep.join(

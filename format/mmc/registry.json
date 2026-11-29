@@ -1,5 +1,5 @@
 {
-  "format_marker": 24,
+  "format_marker": 25,
   "wire": {
     "magic": [77, 66, 67, 0],
     "header_size": 32,
@@ -2525,6 +2525,36 @@
       ],
       "stack_before": [],
       "stack_after": []
+    },
+    {
+      "id": 179,
+      "name": "CHANNEL_RECEIVE_ANY",
+      "length": 2,
+      "category": "Channel selection and cleanup",
+      "description": "[op][kind] pop channels and an absolute monotonic deadline; kind 1 when a message is a pointer",
+      "operands": [
+        {"name": "value_kind", "encoding": "u8"}
+      ],
+      "stack_before": [
+        {"name": "channels", "type": "Array<Channel<T>>"},
+        {"name": "deadline", "type": "Int"}
+      ],
+      "stack_after": [
+        {"name": "outcome", "type": "Union"}
+      ]
+    },
+    {
+      "id": 180,
+      "name": "CHANNEL_DISCARD",
+      "length": 1,
+      "category": "Channel selection and cleanup",
+      "operands": [],
+      "stack_before": [
+        {"name": "channel", "type": "Channel<T>"}
+      ],
+      "stack_after": [
+        {"name": "value", "type": "Unit"}
+      ]
     }
   ],
   "intrinsics": [

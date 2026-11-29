@@ -221,3 +221,7 @@ MARMOT_OPCODE(STEP_LOCAL, 3) // [op][local][imm8] local += imm
 MARMOT_OPCODE(LOCAL_ARRAY_GET, 4) // [op][array][index][target] target = array[index]
 MARMOT_OPCODE(APPEND_LOCAL, 3) // [op][array][value] append value to the array in local array
 MARMOT_OPCODE(LOCAL_UNION2, 7) // [op][tag][first][second][target][shape lo][shape hi] target = a union of the two locals with the tag and shape
+
+// Channel selection and cleanup
+MARMOT_OPCODE(CHANNEL_RECEIVE_ANY, 2) // [op][kind] pop channels and an absolute monotonic deadline; kind 1 when a message is a pointer
+MARMOT_OPCODE(CHANNEL_DISCARD, 1)

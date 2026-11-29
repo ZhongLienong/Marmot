@@ -772,6 +772,12 @@ namespace Disassembler
 		case VmOpCode::CHANNEL_RECEIVE:
 			KindInstruction(output, "CHANNEL_RECEIVE", executable, proc_index, offset);
 			break;
+		case VmOpCode::CHANNEL_RECEIVE_ANY:
+			KindInstruction(output, "CHANNEL_RECEIVE_ANY", executable, proc_index, offset);
+			break;
+		case VmOpCode::CHANNEL_DISCARD:
+			SimpleInstruction(output, "CHANNEL_DISCARD", offset);
+			break;
 		case VmOpCode::CHANNEL_CLOSE:
 			SimpleInstruction(output, "CHANNEL_CLOSE", offset);
 			break;

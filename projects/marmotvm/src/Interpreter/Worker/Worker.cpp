@@ -55,18 +55,30 @@ void Worker::StartOnThread(WorkerRegistry& registry)
 
 Worker::~Worker()
 {
-	// A worker still running at shutdown is stopped by the runtime, so that
-	// cancellation is no failure of its own.
-	const bool stopped_here = !IsDone();
 	if (m_thread.joinable())
 	{
-		m_stop_source.request_stop();
+		StopForShutdown();
 		m_thread.join();
 	}
-	if (IsDone() && !m_outcome.has_value() && !(stopped_here && m_outcome.error().m_cancelled))
+	if (IsDone() && !m_outcome.has_value() && !(m_stopped_at_shutdown && m_outcome.error().m_cancelled))
 	{
 		MarmotTerminal::Print<MarmotTerminal::Color::RED>(stderr, std::format("[Worker] Unjoined worker error: {}\n", m_outcome.error().m_message));
 	}
+}
+
+void Worker::StopForShutdown()
+{
+	if (!IsDone())
+	{
+		m_stopped_at_shutdown = true;
+		m_stop_source.request_stop();
+	}
+}
+
+bool Worker::WaitForCompletion(const std::stop_token& stop)
+{
+	std::unique_lock<std::mutex> lock(m_completion_mutex);
+	return m_completed.wait(lock, stop, [this]() { return IsDone(); });
 }
 
 std::optional<WorkerSuspension> Worker::Resume(WorkerRegistry& registry)
@@ -85,7 +97,11 @@ std::optional<WorkerSuspension> Worker::Resume(WorkerRegistry& registry)
 		m_outcome = std::unexpected(WorkerError{ false, std::string("Unhandled worker exception: ") + exception.what() });
 	}
 	m_vm.reset();
-	m_done.store(true);
+	{
+		const std::lock_guard<std::mutex> lock(m_completion_mutex);
+		m_done.store(true);
+	}
+	m_completed.notify_all();
 	return std::nullopt;
 }
 
@@ -277,12 +293,16 @@ bool WorkerRegistry::Owner::Owns(MarmotInteger handle) const noexcept
 	return m_id != 0u && (static_cast<MarmotWord>(handle) >> s_worker_id_bits) == m_id;
 }
 
-std::optional<MarmotInteger> WorkerRegistry::SpawnWorker(Owner& owner, std::shared_ptr<const VmExecutable> executable, TransferPayload payload, bool result_is_pointer)
+std::optional<MarmotInteger> WorkerRegistry::SpawnWorker(Owner& owner, std::shared_ptr<const VmExecutable> executable, TransferPayload payload, bool result_is_pointer, const std::stop_token& stop)
 {
 	MarmotInteger worker_id;
 	size_t lane = 0u;
 	{
 		const std::lock_guard<std::mutex> lock(m_mutex);
+		if (stop.stop_requested())
+		{
+			return std::nullopt;
+		}
 		if (owner.m_id == 0u)
 		{
 			if (m_next_owner_id == 0u)
@@ -339,8 +359,18 @@ std::optional<std::expected<TransferPayload, WorkerError>> WorkerRegistry::JoinW
 			return std::nullopt;
 		}
 
-		worker = std::move(worker_it->second);
-		m_workers.erase(worker_it);
+		worker = worker_it->second;
+	}
+
+	// Keep the child in the registry while its native joiner waits, so shutdown
+	// can still request cancellation on both of them.
+	if (m_scheduler == nullptr && (!worker->WaitForCompletion(stop) || stop.stop_requested()))
+	{
+		return std::nullopt;
+	}
+	{
+		const std::lock_guard<std::mutex> lock(m_mutex);
+		m_workers.erase(worker_id);
 	}
 	return worker->JoinValue();
 }
@@ -380,6 +410,10 @@ void WorkerRegistry::Shutdown()
 	WorkerMap pending_workers;
 	{
 		std::lock_guard<std::mutex> lock(m_mutex);
+		for (const auto& [id, worker] : m_workers)
+		{
+			worker->StopForShutdown();
+		}
 		pending_workers = std::move(m_workers);
 		m_workers.clear();
 	}
