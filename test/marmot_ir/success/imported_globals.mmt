@@ -2,7 +2,7 @@ module ImportedGlobals
 // Test: another module's globals, read and called by their qualified names,
 // including a tail call to one of its functions.
 
-import { "./imported_globals_lib.mmt" }
+import { ImportedGlobalsLib }
 
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 

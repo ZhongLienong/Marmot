@@ -3,7 +3,7 @@ module GenericFunctionBoundToName
 // Expected: rejected. The binding is a value, so it holds one specialization,
 // and nothing at the definition says which; a later use may not decide it.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def identity = fn<T>(x: T) -> T => x;
 

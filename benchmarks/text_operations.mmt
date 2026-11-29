@@ -1,5 +1,5 @@
 module TextOperations
-import { "../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../projects/marmotstdlib/MarmotPrelude/DateTime.mmt", "../projects/marmotstdlib/MarmotPrelude/TextUtil.mmt" }
+import { IO, DateTime, TextUtil }
 
 // v2 port: every loop that assigned to an accumulator is a tail-recursive walk
 // carrying it. Walks that append with `acc ++ piece` still copy the accumulated

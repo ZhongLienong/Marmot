@@ -17,7 +17,7 @@ the `.mmc` beside the entry, or to `-o`; `marmotvm` runs it.
 
 The `marmot` tool writes the plan: it resolves a project and its dependencies,
 and the compiler only compiles. `marmot plan [file]` prints the plan it would
-use. Without a plan, `marmotc` finds `<Name>` imports through `MARMOT_PATH`
+use. Without a plan, `marmotc` finds named imports in the entry directory and `MARMOT_PATH`
 (see [Import Resolution](module-system.md#import-resolution)).
 
 ## Format
@@ -37,7 +37,9 @@ use. Without a plan, `marmotc` finds `<Name>` imports through `MARMOT_PATH`
 |---|---|---|
 | `version` | yes | Plan format version. This compiler reads `1`. |
 | `entry` | when the command has no source argument | The file to compile. `marmot test` uses a shared plan without an `entry` and passes each test file as a source argument. |
-| `search_paths` | no | Directories searched, in order, for `<Name>` imports. Each must exist. |
+| `search_paths` | no | Directories searched, in order, for named imports. Each must exist. |
+| `module_roots` | no | Object mapping a namespace to its source directory. For example, `{"App":"src"}` resolves `App.Helpers` to `src/Helpers.mmt`. |
+| `module_files` | no | Object mapping a full module name to an explicit `.mmt` path. It takes precedence for that name. |
 | `native_libraries` | no | How the libraries that source names with `from "name"` may be used (below). |
 
 Each native library:

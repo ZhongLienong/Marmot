@@ -1,5 +1,5 @@
 module SpawnWorkerCapture
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt" }
+import { Concurrency }
 
 def Capture = fn(worker: Worker<Int>) -> fn() -> Bool => fn() -> Bool => Concurrency::Cancel(worker);
 

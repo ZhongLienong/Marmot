@@ -1,4 +1,4 @@
 module ReexportHidden
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "./reexport_hidden_facade.mmt" }
+import { IO, Hidden.Facade }
 
 IO::PrintLine(Hidden.Facade::Answer() as Text);

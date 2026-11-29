@@ -24,17 +24,17 @@ def Make = fn<T>(value: T) -> T => {
 };
 )"),
 		MarmotTest::TempProjectFile("Left.mmt", R"(module Left
-import { "Shared.mmt" }
+import { Shared }
 public export { Value }
 def Value = fn() -> Int => Shared::Make(17);
 )"),
 		MarmotTest::TempProjectFile("Right.mmt", R"(module Right
-import { "Shared.mmt" }
+import { Shared }
 public export { Value }
 def Value = fn() -> Text => Shared::Make("shared");
 )"),
 		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
-import { "Left.mmt", "Right.mmt" }
+import { Left, Right }
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 Print((Left::Value() as Text) ++ ":" ++ Right::Value() ++ "\n");
 )")
@@ -45,7 +45,7 @@ Print((Left::Value() as Text) ++ ":" ++ Right::Value() ++ "\n");
 	for (size_t jobs : { 1u, 2u, 4u, 4u })
 	{
 		CAPTURE(jobs);
-		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithJobs(jobs).WithEmitMarmotIR(true).WithEmitAst(true));
+		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs).WithEmitMarmotIR(true).WithEmitAst(true));
 		if (!compiled.HasValue())
 		{
 			FAIL(compiled.Error().Rendered());

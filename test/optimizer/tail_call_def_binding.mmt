@@ -5,7 +5,7 @@ module TailCallDefBinding
 // Expected: every binding below is optimised, whether it is bound at module level,
 // bound locally inside another function, or tail-called from a match arm.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def CountDownBinding = fn(n: Int, acc: Int) -> Int =>
 {

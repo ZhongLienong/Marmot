@@ -166,6 +166,7 @@ add_library(MarmotSyntax STATIC
     src/Compiler/Error/CompilerErrorContext.cpp
     src/Compiler/Lexer/Lexer.cpp
     src/Compiler/Module/Module.cpp
+    src/Compiler/Module/ModuleName.cpp
     src/Compiler/Module/ModuleImports.cpp
     src/Compiler/Module/ModuleExportMetadata.cpp
     src/Compiler/Module/TypeclassMetadata.cpp

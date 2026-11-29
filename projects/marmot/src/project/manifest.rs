@@ -15,6 +15,7 @@ pub(crate) struct Workspace {
     pub(crate) manifest_path: PathBuf,
     pub(crate) entry: Option<PathBuf>,
     pub(crate) source_dir: PathBuf,
+    pub(crate) module_namespace: Option<String>,
     pub(crate) packages_dir: PathBuf,
     pub(crate) prelude_dir: PathBuf,
     pub(crate) extra_paths: Vec<PathBuf>,
@@ -135,6 +136,7 @@ fn load_workspace(manifest_path: &Path, root: &Path) -> Result<Option<Workspace>
             manifest_path: manifest_path.to_path_buf(),
             entry: string_at(project, "entry").map(PathBuf::from),
             source_dir: directory_or(project, "source_dir", "src"),
+            module_namespace: string_at(project, "module_namespace").map(str::to_owned),
             packages_dir: directory_or(project, "packages_dir", "packages"),
             prelude_dir: directory_or(project, "prelude_dir", "MarmotPrelude"),
             extra_paths,
@@ -162,6 +164,7 @@ fn load_workspace(manifest_path: &Path, root: &Path) -> Result<Option<Workspace>
             manifest_path: manifest_path.to_path_buf(),
             entry,
             source_dir: PathBuf::from("."),
+            module_namespace: string_at(package, "module_namespace").map(str::to_owned),
             packages_dir: PathBuf::from("packages"),
             prelude_dir: PathBuf::from("MarmotPrelude"),
             extra_paths: Vec::new(),
@@ -203,6 +206,7 @@ pub(crate) fn find_workspace(start: &Path) -> Result<Option<Workspace>, String> 
 #[derive(Debug, Clone)]
 pub(crate) struct PackageManifest {
     pub(crate) directory: PathBuf,
+    pub(crate) module_namespace: Option<String>,
     pub(crate) name: String,
     pub(crate) version: Version,
     pub(crate) version_text: String,
@@ -348,6 +352,7 @@ pub(crate) fn read_package(
     }
 
     Ok(PackageManifest {
+        module_namespace: string_at(package, "module_namespace").map(str::to_owned),
         directory: directory.to_path_buf(),
         name: name.to_string(),
         version,

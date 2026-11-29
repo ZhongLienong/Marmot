@@ -3,7 +3,7 @@ module UnionConstructorWithoutNew
 // Zero-arity variants keep their parentheses — `Opt::None()`, never a bare `Opt::None` —
 // so there is exactly one spelling for a construction. `new` was the other and is gone.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 type Opt<T> = Some(T) | None;
 

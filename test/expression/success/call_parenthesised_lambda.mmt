@@ -3,7 +3,7 @@ module CallParenthesisedLambda
 // context expects is the call's result: an if-branch that must be Text was
 // checked against the lambda itself, and rejected it as "not Text".
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def Describe = fn(k: Int) -> Text => if k == 0
 then "zero"

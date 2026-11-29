@@ -1,5 +1,5 @@
 module ScalarConformance
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 // The call gives the VM the same input without exposing it to constant folding.
 def RuntimeInt = fn(value: Int) -> Int => value;

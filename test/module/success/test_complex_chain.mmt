@@ -1,5 +1,5 @@
 // Test: Complex dependency chain (A -> B -> C -> D)
 module TestComplexChain
-import { "layer_a.mmt" }
+import { LayerA }
 
 def main = fn() -> Int => LayerA::process(5);

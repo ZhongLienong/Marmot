@@ -244,7 +244,7 @@ TEST_CASE("Every prelude module lowers to MarmotIR that verifies", "[marmot_ir][
 	for (const std::filesystem::path& module : modules)
 	{
 		INFO(module.string());
-		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(module, MarmotDriver::EnvironmentCompilationInputs());
+		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(module, CompilationInputs().WithSearchPaths({ prelude }));
 		if (!compiled.HasValue())
 		{
 			FAIL(compiled.Error().Rendered());
@@ -274,13 +274,13 @@ def factor = 3;
 def Scale = fn(n: Int) -> Int => n * factor;
 )"),
 		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
-import { "./Lib.mmt" }
+import { Lib }
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 Print((Lib::Scale(Lib::factor) as Text) ++ "\n");
 )")
 	});
 
-	MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), MarmotDriver::EnvironmentCompilationInputs().WithEmitMarmotIR(true));
+	MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), MarmotDriver::EnvironmentCompilationInputs(project.Path("Main.mmt")).WithEmitMarmotIR(true));
 	if (!compiled.HasValue())
 	{
 		FAIL(compiled.Error().Rendered());

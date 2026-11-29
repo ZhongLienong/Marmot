@@ -1,5 +1,5 @@
 module SharedTextPrefix
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../projects/marmotstdlib/MarmotPrelude/TextUtil.mmt", "../../projects/marmotstdlib/MarmotPrelude/Prelude/Panic.mmt" }
+import { IO, TextUtil, Panic }
 
 // A chain of `++` shares one buffer, so the text that allocated it can die
 // while a prefix of it lives on. Keep only an early prefix, drop the long tip,

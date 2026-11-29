@@ -1,6 +1,6 @@
 module TestNestedGenericCalls
 // Test: Nested generic function calls with constraints
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt" }
+import { IO, Convertible }
 
 def ToText = fn<T>(value: T) -> Text where Convertible<T, Text> =>
 {

@@ -15,10 +15,10 @@ enum class ImportedSymbolAccess
 
 struct ModuleImportConflict
 {
-	std::filesystem::path m_dependency;
+	size_t m_dependency_index;
 	std::string m_message;
 
-	ModuleImportConflict(std::filesystem::path dependency, std::string message);
+	ModuleImportConflict(size_t dependency_index, std::string message);
 };
 
 class ModuleImports

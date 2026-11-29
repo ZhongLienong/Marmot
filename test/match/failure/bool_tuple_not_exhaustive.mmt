@@ -1,5 +1,5 @@
 module BoolTupleNotExhaustive
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def Describe = fn(left: Bool, right: Bool) -> Text => match (left, right) with
     case (true, true) => "both"

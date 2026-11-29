@@ -6,7 +6,7 @@ module MemberAccessOnConstruct
 // `IO::PrintLine(Point(7, 8).x as Text)` was rejected with "Expected type 'Text' but
 // got 'Point'" anchored on `Point`.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 type Point =
 {

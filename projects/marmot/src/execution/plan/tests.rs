@@ -15,7 +15,7 @@ fn plan_for(tree: &TempTree, entry: &str, environment: &[PathBuf]) -> Plan {
 }
 
 #[test]
-fn without_a_manifest_the_search_paths_are_marmot_path() {
+fn without_a_manifest_the_search_paths_are_the_entry_directory_and_marmot_path() {
     let tree = TempTree::new(&[
         ("app/Main.mmt", "module Main\n"),
         ("lib/Lib.mmt", "module Lib\n"),
@@ -29,7 +29,7 @@ fn without_a_manifest_the_search_paths_are_marmot_path() {
     let plan = plan_for(&tree, "app/Main.mmt", &environment);
 
     assert_eq!(plan.entry, Some(shown(&tree.path("app/Main.mmt"))));
-    assert_eq!(plan.search_paths, vec![shown(&tree.path("lib"))]);
+    assert_eq!(plan.search_paths, vec![shown(&tree.path("app")), shown(&tree.path("lib"))]);
     assert!(plan.native_libraries.is_empty());
 }
 
@@ -310,7 +310,7 @@ fn a_package_without_ffi_is_not_native() {
 
     let plan = plan_for(&tree, "app/Main.mmt", &[tree.path("plain")]);
 
-    assert_eq!(plan.search_paths.len(), 1);
+    assert_eq!(plan.search_paths, vec![shown(&tree.path("app")), shown(&tree.path("plain"))]);
     assert!(plan.native_libraries.is_empty());
 }
 
@@ -354,6 +354,8 @@ fn the_plan_serialises_as_the_compiler_expects() {
         version: 1,
         entry: Some("E".into()),
         search_paths: vec!["S".into()],
+        module_roots: Default::default(),
+        module_files: Default::default(),
         native_libraries: vec![PlanNativeLibrary {
             name: "n".into(),
             path: "P".into(),

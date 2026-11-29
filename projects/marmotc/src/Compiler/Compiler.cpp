@@ -102,7 +102,8 @@ namespace
 			[&input](ModuleImportConflict conflict)
 			{
 				const BuildGraph::BuildNode& source = input.m_source;
-				return CompilerError::WithToken(CompilerStage::Module, conflict.m_message, source.m_import_tokens.at(conflict.m_dependency.string()), source.m_file_name, source.m_source_lines);
+				return CompilerError::WithToken(CompilerStage::Module, conflict.m_message,
+					source.m_import_tokens.at(source.m_dependencies.at(conflict.m_dependency_index)), source.m_file_name, source.m_source_lines);
 			}
 		);
 	}
@@ -422,6 +423,7 @@ namespace
 		try
 		{
 			BuildGraph::BuildNode& node = build_graph.m_nodes.at(file_path);
+			const ModuleName name = node.m_name;
 			std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies = export_registry.Snapshot(node.m_dependencies);
 			MarmotCompiler::Optional<ModuleDeclaration> declaration;
 			const std::unordered_map<std::string, ModuleDeclaration>::iterator declared = build_graph.m_module_declarations.find(file_path);
@@ -430,9 +432,9 @@ namespace
 				declaration.Emplace(std::move(declared->second));
 			}
 			ModuleCompilationInput input(std::move(node), std::move(declaration), std::move(dependencies));
-			return compiler.Compile(std::move(input), [&export_registry, &file_path, &exports_ready](std::shared_ptr<const ModuleExportMetadata> metadata)
+			return compiler.Compile(std::move(input), [&export_registry, &name, &file_path, &exports_ready](std::shared_ptr<const ModuleExportMetadata> metadata)
 			{
-				export_registry.Publish(file_path, std::move(metadata));
+				export_registry.Publish(name, std::move(metadata));
 				exports_ready(file_path);
 			});
 		}

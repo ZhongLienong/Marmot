@@ -1,5 +1,5 @@
 module LoopVariableCapture
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../projects/marmotstdlib/MarmotPrelude/Prelude/Panic.mmt", "../../projects/marmotstdlib/MarmotPrelude/Prelude/List.mmt", }
+import { IO, Panic, List, }
 
 // Regression: closures created in a loop used to read the final loop value.
 // Each closure must keep the value from the iteration that created it.

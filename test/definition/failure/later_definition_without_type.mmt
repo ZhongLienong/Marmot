@@ -2,7 +2,7 @@ module LaterDefinitionWithoutType
 // A definition named before the checker reaches it must carry its type: here
 // `Audience` has none written on it.
 
-import { <IO> }
+import { IO }
 
 def Greeting = fn() -> Text => "hello, " ++ Audience;
 

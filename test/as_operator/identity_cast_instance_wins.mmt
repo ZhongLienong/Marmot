@@ -2,7 +2,7 @@ module IdentityCastInstanceWins
 // A user-defined Convertible<T, T> instance still takes priority over the
 // identity no-op, so `x as T` dispatches to Convert instead of being erased.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 class Convertible<From, To>
 {

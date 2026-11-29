@@ -5,7 +5,7 @@ module DeclaredInAnyOrder
 // types above it, so an interpreter's values and environments could not refer
 // to each other.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Equatable.mmt" }
+import { IO, Equatable }
 
 def Describe = fn(value: Value) -> Text => match value with
     case Value::Number(n) => n as Text

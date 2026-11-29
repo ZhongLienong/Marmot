@@ -46,24 +46,17 @@ Visibility levels:
 
 ### Import Forms
 
-System import through `MARMOT_PATH`:
+An import names the module to load:
 
 ```marmot
-import { <IO> }
-import { <Math.Vector> }
-```
-
-Path import relative to the importing file:
-
-```marmot
-import { "./helpers.mmt" }
-import { "../lib/database.mmt" }
+import { IO }
+import { Math.Vector }
 ```
 
 Multiple imports can share a block:
 
 ```marmot
-import { <IO>, "./helpers.mmt" }
+import { IO, App.Helpers }
 ```
 
 ### Use Form
@@ -107,7 +100,7 @@ module Example
 
 def LocalHelper = fn(x: Int) -> Int => x + 1;
 
-import { <IO> }
+import { IO }
 
 public export { LocalHelper }
 
@@ -122,17 +115,17 @@ This matches the current implementation and the regression fixtures under `test/
 
 ### Import Resolution
 
-`ImportResolver` resolves:
+`ImportResolver` takes a module name and the compiler's configured sources.
+An explicit file binding gives that name one location. If the first component
+has a namespace root, the remaining components give the path within that
+root. For example, mapping `App` to `src/` gives `App.Helpers` the source
+`src/Helpers.mmt`. The root module itself, `App`, maps to `src/App.mmt`.
+Other names use the configured search paths, where `Math.Vector` maps to
+`Math/Vector.mmt`. In every case, the file must declare the requested name.
 
-- `<Module.Name>` by converting it to `Module/Name.mmt` and trying each search path in order
-- `"relative/path.mmt"` relative to the importing file
-
-The compiler does not find the search paths itself; it is given them. For a
-file inside a project (a `project.marmot` or `package.marmot` above it), the
-`marmot` tool passes, in a [build plan](plan-file.md), the project's source
-directory, its resolved dependencies, its extra paths, its prelude directory,
-then `MARMOT_PATH`. Outside a project, and for `marmotc` given a file on its
-own, they are `MARMOT_PATH` alone.
+For a file inside a project, `marmot` supplies the namespace roots and other
+search paths in a [build plan](plan-file.md). When compiling a standalone file,
+the command uses the entry file's directory followed by `MARMOT_PATH`.
 
 Platform notes:
 
@@ -179,7 +172,7 @@ instance, not a conflict.
 Cross-module names use `::`:
 
 ```marmot-test name=module-system/qualified_access path=.doc_examples/module_system/qualified_access.mmt module=ModuleQualifiedAccess
-import { <IO> }
+import { IO }
 
 IO::PrintLine("Hello");
 ```
@@ -187,7 +180,7 @@ IO::PrintLine("Hello");
 ### Unqualified Access via `use`
 
 ```marmot-test name=module-system/use_access path=.doc_examples/module_system/use_access.mmt module=ModuleUseAccess
-import { <IO> }
+import { IO }
 use IO.{PrintLine}
 
 PrintLine("Hello");
@@ -235,7 +228,7 @@ one type, one instance set, one global.
 ```marmot
 module Shapes
 
-import { "./shapes/point.mmt", "./shapes/shade.mmt" }
+import { Shapes.Point, Shapes.Shade }
 
 public export { Point, Shade }
 ```
@@ -252,7 +245,7 @@ A name two imported modules both export has no single origin to alias, and the
 re-export is an error naming both. `use` settles it:
 
 ```marmot
-import { "./fast.mmt", "./small.mmt" }
+import { Fast, Small }
 
 use Fast.{Encode}
 

@@ -1,16 +1,18 @@
 #pragma once
 
 #include "Bytecode/Executable/Executable.h"
+#include "Compiler/Module/ModuleName.h"
 #include "Support/Optional.h"
 
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 // Everything the compiler learns from outside the source it is given: where
-// `<Name>` imports are found, and how the native libraries the source names
+// named imports are found, and how the native libraries the source names
 // (`foreign ... from "library"`) may be used. The compiler reads no environment
 // variables and no manifests; its caller (a build plan, or MARMOT_PATH for a
 // file compiled on its own) resolves these.
@@ -18,9 +20,12 @@ class CompilationInputs
 {
 public:
 	using SourceOverlays = std::unordered_map<std::string, std::string>;
+	using ModuleLocations = std::map<ModuleName, std::filesystem::path>;
 
 private:
 	std::vector<std::filesystem::path> m_search_paths;
+	ModuleLocations m_module_roots;
+	ModuleLocations m_module_files;
 	std::unordered_map<std::string, NativeLibraryPolicy> m_native_library_policies;
 	std::shared_ptr<const SourceOverlays> m_source_overlays;
 	bool m_emit_marmot_ir = false;
@@ -29,11 +34,16 @@ private:
 	bool m_emit_timings = false;
 
 public:
-	// Directories searched, in order, for `<Name>` imports. Directories that do
+	// Directories searched, in order, for named imports. Directories that do
 	// not exist are dropped and the rest made canonical, once, here.
 	CompilationInputs WithSearchPaths(const std::vector<std::filesystem::path>& search_paths) &&;
 
 	const std::vector<std::filesystem::path>& SearchPaths() const;
+
+	CompilationInputs WithModuleRoots(ModuleLocations roots) &&;
+	const ModuleLocations& ModuleRoots() const;
+	CompilationInputs WithModuleFiles(ModuleLocations files) &&;
+	const ModuleLocations& ModuleFiles() const;
 
 	// Immutable editor buffers shared by the import readers.
 	CompilationInputs WithSourceOverlays(SourceOverlays overlays) &&;

@@ -60,7 +60,7 @@ TEST_CASE("Every prelude module prints its syntax tree", "[ast][printer][prelude
 	for (const std::filesystem::path& module : modules)
 	{
 		INFO(module.string());
-		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(module, MarmotDriver::EnvironmentCompilationInputs().WithEmitAst(true));
+		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(module, CompilationInputs().WithSearchPaths({ prelude }).WithEmitAst(true));
 		if (!compiled.HasValue())
 		{
 			FAIL(compiled.Error().Rendered());

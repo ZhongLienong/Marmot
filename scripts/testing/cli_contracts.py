@@ -141,7 +141,7 @@ def scenario_check_json_success_finds_imports_through_marmot_path(tree: BuildTre
         write_text(
             main_path,
             "module Main\n"
-            "import { <Support> }\n"
+            "import { Support }\n"
             "def main = fn() -> Int => {\n"
             "    def unused = 1;\n"
             "    Support::Value()\n"
@@ -399,16 +399,15 @@ def scenario_marmotvm_passes_program_arguments(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-arguments-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
         source_path = temp_dir / "Main.mmt"
-        prelude = (REPO_ROOT / "projects" / "marmotstdlib" / "MarmotPrelude").as_posix()
         write_text(
             source_path,
             "module Main\n"
-            f'import {{ "{prelude}/IO.mmt", "{prelude}/System.mmt", "{prelude}/TextUtil.mmt" }}\n'
+            'import { IO, System, TextUtil }\n'
             "def given = System::Arguments();\n"
             'IO::PrintLine((#given as Text) ++ " [" ++ TextUtil::Join(given, "|") ++ "]");\n',
         )
         program = temp_dir / "Main.mmc"
-        built = run_marmot(tree, ["build", str(source_path), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": None})
+        built = run_marmot(tree, ["build", str(source_path), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": str(PRELUDE_DIR)})
         assert_condition(built.returncode == 0 and program.exists(), f"build: expected {program}: {built.stdout}{built.stderr}")
 
         # Everything after the first `--` is the program's, a second `--` included.
@@ -429,19 +428,18 @@ def scenario_cooperative_workers(tree: BuildTree) -> None:
         temp_dir = Path(temp_dir_raw)
         program = temp_dir / "Main.mmc"
         spin = REPO_ROOT / "test" / "concurrency" / "success" / "worker_cancel_spin.mmt"
-        built = run_marmot(tree, ["build", str(spin), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": None})
+        built = run_marmot(tree, ["build", str(spin), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": str(PRELUDE_DIR)})
         assert_condition(built.returncode == 0, f"build: {built.stdout}{built.stderr}")
         cooperative = ["run", str(program), "--cooperative-workers"]
         cancelled = run_vm(tree, cooperative)
         assert_condition(cancelled.returncode == 0 and cancelled.stdout.rstrip() == "spin worker cancelled",
                          f"cooperative cancellation: {cancelled.stdout}{cancelled.stderr}")
 
-        prelude = PRELUDE_DIR.as_posix()
         source = temp_dir / "Main.mmt"
         write_text(
             source,
             "module Main\n"
-            f'import {{ "{prelude}/Concurrency.mmt", "{prelude}/IO.mmt", "{prelude}/System.mmt" }}\n'
+            'import { Concurrency, IO, System }\n'
             'foreign "MARMOT_FFI_GetEnv" GetEnvRaw: fn(Text) -> Text from "marmotstdlib";\n'
             'foreign "MARMOT_FFI_GetLastSystemErrorKind" ErrorKind: fn() -> Int from "marmotstdlib";\n'
             "def Missing = fn() -> Int => {\n"
@@ -457,7 +455,7 @@ def scenario_cooperative_workers(tree: BuildTree) -> None:
             "def childError = Concurrency::JoinedOrPanic(Concurrency::Join(child));\n"
             'IO::PrintLine((rootError as Text) ++ " " ++ (childError as Text));\n',
         )
-        built = run_marmot(tree, ["build", str(source), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": None})
+        built = run_marmot(tree, ["build", str(source), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": str(PRELUDE_DIR)})
         assert_condition(built.returncode == 0, f"build: {built.stdout}{built.stderr}")
         completed = run_vm(tree, [*cooperative, "--format", "json"],
                            env_overrides={"MARMOT_COOPERATIVE_TEST_PRESENT": "yes", "MARMOT_COOPERATIVE_TEST_MISSING": None})
@@ -468,7 +466,7 @@ def scenario_cooperative_workers(tree: BuildTree) -> None:
         write_text(
             source,
             "module Main\n"
-            f'import {{ "{prelude}/Concurrency.mmt", "{prelude}/System.mmt", "{prelude}/TextUtil.mmt" }}\n'
+            'import { Concurrency, System, TextUtil }\n'
             "def Park = fn(ch: Channel<Int>, text: Text) -> Int => {\n"
             "    Concurrency::Send(ch, TextUtil::Length(text));\n"
             "    System::Sleep(30000);\n"
@@ -479,7 +477,7 @@ def scenario_cooperative_workers(tree: BuildTree) -> None:
             "Concurrency::Receive(ready);\n"
             "System::Exit(7);\n",
         )
-        built = run_marmot(tree, ["build", str(source), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": None})
+        built = run_marmot(tree, ["build", str(source), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": str(PRELUDE_DIR)})
         assert_condition(built.returncode == 0, f"build: {built.stdout}{built.stderr}")
         exited = run_vm(tree, [*cooperative, "--worker-threads", "2", "--format", "json"])
         payload = parse_command_json("cooperative exit", exited)
@@ -496,7 +494,7 @@ def scenario_cooperative_processes(tree: BuildTree) -> None:
         )
         for fixture, expected in fixtures:
             source = REPO_ROOT / "test" / (fixture + ".mmt")
-            built = run_marmot(tree, ["build", str(source), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": None})
+            built = run_marmot(tree, ["build", str(source), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": str(PRELUDE_DIR)})
             assert_condition(built.returncode == 0, f"{fixture}: {built.stdout}{built.stderr}")
             completed = run_vm(tree, ["run", str(program), "--cooperative-workers"])
             assert_condition(completed.returncode == 0 and (completed.stdout + completed.stderr).strip() == expected,
@@ -578,7 +576,7 @@ def scenario_build_command_compiles_without_running(tree: BuildTree) -> None:
         write_text(
             source_path,
             "module Main\n"
-            "import { <Support> }\n"
+            "import { Support }\n"
             "def main = fn() -> Int => Support::Value();\n",
         )
         listed = run_marmot(
@@ -618,7 +616,7 @@ def scenario_native_library_loads_only_to_run(tree: BuildTree) -> None:
         write_text(
             temp_dir / "app" / "Main.mmt",
             "module Main\n"
-            "import { <Native> }\n"
+            "import { Native }\n"
             "def main = fn() -> Int => 0;\n",
         )
         plan_path = temp_dir / "plan.json"
@@ -668,7 +666,7 @@ def scenario_plan_replaces_discovery(tree: BuildTree) -> None:
         write_text(
             temp_dir / "src" / "Main.mmt",
             "module Main\n"
-            "import { <Greeting> }\n"
+            "import { Greeting }\n"
             "def main = fn() -> Int => Greeting::Answer();\n",
         )
         write_text(
@@ -817,13 +815,13 @@ def scenario_compiler_parallelism(tree: BuildTree) -> None:
                            "def Identity = fn<T>(value: T) -> T => value;\n"
                            "def Middle = fn<T>(items: Array<T>) -> Array<T> => ArraySlice(items, 1, #items - 1);\n"
                            "type Shade = Light | Dark(Int);\ndef Base = 20;\n"),
-            "Facade.mmt": 'module Facade\nimport { "Shared.mmt" }\npublic export { Identity, Middle, Shade, Base }\n',
-            "Left.mmt": ('module Left\nimport { "Facade.mmt" }\npublic export { Value }\n'
+            "Facade.mmt": 'module Facade\nimport { Shared }\npublic export { Identity, Middle, Shade, Base }\n',
+            "Left.mmt": ('module Left\nimport { Facade }\npublic export { Value }\n'
                          'def Value = Facade::Identity(Facade::Base);\n'),
-            "Right.mmt": ('module Right\nimport { "Facade.mmt" }\npublic export { Value }\n'
+            "Right.mmt": ('module Right\nimport { Facade }\npublic export { Value }\n'
                           'def items = Facade::Middle([0, 22, 0]);\ndef shade = Facade::Shade::Dark(items[0]);\n'
                           'def Value = Facade::Identity(items[0]);\n'),
-            "Main.mmt": 'module Main\nimport { "Left.mmt", "Right.mmt" }\ndef result = Left::Value + Right::Value;\n',
+            "Main.mmt": 'module Main\nimport { Left, Right }\ndef result = Left::Value + Right::Value;\n',
         }
         for name, source in sources.items():
             write_text(directory / name, source)
@@ -871,7 +869,7 @@ def scenario_typed_line_input_distinguishes_blank_lines_from_eof(tree: BuildTree
         write_text(
             main_path,
             """module Main
-import { <IO>, <Prelude.Option>, <Prelude.Result> }
+import { IO, Option, Result }
 use Option.{Option}
 use Result.{Result}
 

@@ -10,8 +10,13 @@ namespace
 {
 	void AddModule(BuildGraph& graph, const std::string& name, std::vector<std::string> dependencies, size_t tokens = 1u)
 	{
-		BuildGraph::BuildNode node;
-		node.m_dependencies = std::move(dependencies);
+		const ModuleName module = ModuleName::Parse(name).Value();
+		BuildGraph::BuildNode node(module, name);
+		for (const std::string& dependency : dependencies)
+		{
+			node.m_dependencies.push_back(ModuleName::Parse(dependency).Value());
+		}
+		graph.m_files_by_module.emplace(module, name);
 		for (size_t index = 0u; index < tokens; index += 1u)
 		{
 			node.m_tokens.AddToken(Token("value", Token::Name::IDENTIFIER_LITERAL, 1, name));

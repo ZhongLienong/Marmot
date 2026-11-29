@@ -26,8 +26,8 @@ namespace
 	}
 }
 
-ModuleImportConflict::ModuleImportConflict(std::filesystem::path dependency, std::string message)
-	: m_dependency(std::move(dependency)),
+ModuleImportConflict::ModuleImportConflict(size_t dependency_index, std::string message)
+	: m_dependency_index(dependency_index),
 	m_message(std::move(message))
 {
 }
@@ -48,14 +48,15 @@ MarmotCompiler::Expected<ModuleImports, ModuleImportConflict> ModuleImports::Col
 	imports.m_types.reserve(type_count);
 	imports.m_generics.reserve(generic_count);
 
-	for (const std::shared_ptr<const ModuleExportMetadata>& dependency : dependencies)
+	for (size_t index = 0; index < dependencies.size(); index += 1)
 	{
+		const std::shared_ptr<const ModuleExportMetadata>& dependency = dependencies[index];
 		const std::string& module_name = dependency->m_module_name;
 		imports.m_symbols[module_name] = dependency->m_symbols;
 		imports.m_types_by_module[module_name] = dependency->m_type_signatures;
 		if (const MarmotCompiler::Optional<std::string> conflict = typeclass_imports.Import(module_name, dependency->m_typeclass_metadata))
 		{
-			return MarmotCompiler::Failure(ModuleImportConflict(dependency->m_file_path, *conflict));
+			return MarmotCompiler::Failure(ModuleImportConflict(index, *conflict));
 		}
 
 		// A facade does not change the declaring module of a nominal type or its constructors.

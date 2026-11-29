@@ -1,5 +1,5 @@
 module ExtendWriteBarrier
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../projects/marmotstdlib/MarmotPrelude/ArrayUtil.mmt" }
+import { IO, ArrayUtil }
 
 // Old-to-young write-barrier coverage for EXTEND_ARRAY, the in-place `++` the
 // code generator emits when the left operand is a fresh temporary.

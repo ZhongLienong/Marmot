@@ -1,6 +1,6 @@
 module TestSimpleChainedConversions
 // Test: Simple chained conversions that don't require converting TO a type variable
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt" }
+import { IO, Convertible }
 
 // Function that converts to Text via Int (both target types are concrete)
 def ToTextViaInt = fn<T>(value: T) -> Text where Convertible<T, Int>, Convertible<Int, Text> =>

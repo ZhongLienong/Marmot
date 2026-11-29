@@ -1,6 +1,6 @@
 module TestConvertibleBasic
 // Test basic Convertible class functionality
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt" }
+import { IO, Convertible }
 
 // Test using Convert in a constrained generic function
 def ConvertAndShow = fn<From>(value: From) -> Text where Convertible<From, Int>, Convertible<Int, Text> =>

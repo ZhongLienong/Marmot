@@ -1,5 +1,5 @@
 module ForeignUsedBeforeItRuns
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 // The statement runs before the declaration that binds Cut.
 IO::PrintLine(#Cut([1, 2, 3], 0, 1) as Text);

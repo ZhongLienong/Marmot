@@ -20,22 +20,22 @@ namespace
 #endif
 }
 
-TEST_CASE("ImportResolver resolves relative path imports against the current file", "[module][import]")
+TEST_CASE("ImportResolver resolves a named module inside its namespace root", "[module][import]")
 {
 	const MarmotTest::TempProject project
 	({
 		MarmotTest::TempProjectFile("src/Main.mmt", "module Main\n"),
-		MarmotTest::TempProjectFile("src/lib/Helper.mmt", "module Helper\n")
+		MarmotTest::TempProjectFile("src/lib/Helper.mmt", "module App.Helper\n")
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("src/Main.mmt"));
 	const std::filesystem::path helper_file_path = std::filesystem::weakly_canonical(project.Path("src/lib/Helper.mmt"));
 
-	const ImportResolver resolver(main_file_path.string(), {});
-	const MarmotCompiler::Optional<std::string> resolved_import = resolver.ResolvePathImport("./lib/Helper.mmt");
+	const CompilationInputs inputs = CompilationInputs().WithModuleRoots({ { ModuleName::Parse("App").Value(), project.Path("src/lib") } });
+	const ImportResolver resolver(inputs);
+	const MarmotCompiler::Optional<std::filesystem::path> resolved_import = resolver.Resolve(ModuleName::Parse("App.Helper").Value());
 
 	REQUIRE(resolved_import.HasValue());
-	CHECK(resolved_import.Value() == helper_file_path.string());
+	CHECK(resolved_import.Value() == helper_file_path);
 }
 
 TEST_CASE("ImportResolver resolves dotted system imports from explicit search paths", "[module][import]")
@@ -46,14 +46,14 @@ TEST_CASE("ImportResolver resolves dotted system imports from explicit search pa
 		MarmotTest::TempProjectFile("stdlib/Std/IO.mmt", "module Std.IO\n")
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
 	const std::filesystem::path io_module_path = std::filesystem::weakly_canonical(project.Path("stdlib/Std/IO.mmt"));
 
-	const ImportResolver resolver(main_file_path.string(), { project.Path("stdlib") });
-	const MarmotCompiler::Optional<std::string> resolved_import = resolver.ResolveSystemImport("Std.IO");
+	const CompilationInputs inputs = CompilationInputs().WithSearchPaths({ project.Path("stdlib") });
+	const ImportResolver resolver(inputs);
+	const MarmotCompiler::Optional<std::filesystem::path> resolved_import = resolver.Resolve(ModuleName::Parse("Std.IO").Value());
 
 	REQUIRE(resolved_import.HasValue());
-	CHECK(resolved_import.Value() == io_module_path.string());
+	CHECK(resolved_import.Value() == io_module_path);
 }
 
 TEST_CASE("MARMOT_PATH entries become canonical search paths and missing directories are dropped", "[module][import]")
@@ -64,7 +64,6 @@ TEST_CASE("MARMOT_PATH entries become canonical search paths and missing directo
 		MarmotTest::TempProjectFile("stdlib/Std/Math.mmt", "module Std.Math\n")
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
 	const std::filesystem::path stdlib_path = std::filesystem::weakly_canonical(project.Path("stdlib"));
 	const std::filesystem::path math_module_path = std::filesystem::weakly_canonical(project.Path("stdlib/Std/Math.mmt"));
 	const std::string marmot_path_value = project.Path("missing").string() + std::string(1, s_search_path_separator) + project.Path("stdlib").string();
@@ -75,10 +74,10 @@ TEST_CASE("MARMOT_PATH entries become canonical search paths and missing directo
 	REQUIRE(inputs.SearchPaths().size() == 1);
 	CHECK(inputs.SearchPaths().front() == stdlib_path);
 
-	const ImportResolver resolver(main_file_path.string(), inputs.SearchPaths());
-	const MarmotCompiler::Optional<std::string> resolved_import = resolver.ResolveSystemImport("Std.Math");
+	const ImportResolver resolver(inputs);
+	const MarmotCompiler::Optional<std::filesystem::path> resolved_import = resolver.Resolve(ModuleName::Parse("Std.Math").Value());
 	REQUIRE(resolved_import.HasValue());
-	CHECK(resolved_import.Value() == math_module_path.string());
+	CHECK(resolved_import.Value() == math_module_path);
 }
 
 TEST_CASE("The compiler's inputs ignore MARMOT_PATH unless the caller reads it", "[module][import]")
@@ -99,10 +98,9 @@ TEST_CASE("ImportResolver returns nullopt for missing imports", "[module][import
 		MarmotTest::TempProjectFile("Main.mmt", "module Main\n")
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
 
-	const ImportResolver resolver(main_file_path.string(), { project.Root() / "stdlib" });
+	const CompilationInputs inputs;
+	const ImportResolver resolver(inputs);
 
-	CHECK_FALSE(resolver.ResolvePathImport("./Missing.mmt").HasValue());
-	CHECK_FALSE(resolver.ResolveSystemImport("Std.Missing").HasValue());
+	CHECK_FALSE(resolver.Resolve(ModuleName::Parse("Std.Missing").Value()).HasValue());
 }

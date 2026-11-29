@@ -12,18 +12,21 @@ struct BuildGraph
 {
 	struct BuildNode
 	{
+		BuildNode(ModuleName name, std::string file_name);
+
+		ModuleName m_name;
 		TokenStream m_tokens;
 		std::string m_file_name;
 		std::vector<std::string> m_source_lines;
-		std::vector<std::string> m_dependencies;
+		std::vector<ModuleName> m_dependencies;
 		std::vector<UseImport> m_use_imports;  // Symbols brought into scope via 'use' statements
 		// Each dependency's first import, where a diagnostic about it points.
-		std::unordered_map<std::string, Token> m_import_tokens;
+		std::unordered_map<ModuleName, Token, ModuleName::Hash> m_import_tokens;
 	};
 
 	std::unordered_map<std::string, BuildNode> m_nodes;
 	std::unordered_map<std::string, ModuleDeclaration> m_module_declarations;
-	std::unordered_map<std::string, std::string> m_module_name_to_file;     // Maps module_name -> file_path (for duplicate detection)
+	std::unordered_map<ModuleName, std::string, ModuleName::Hash> m_files_by_module;
 
 	std::vector<std::vector<std::string>> GetCompilationTiers() const;
 };

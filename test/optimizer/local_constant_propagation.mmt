@@ -7,7 +7,7 @@ module LocalConstantPropagation
 // than rewritten, because a rewrite would test propagation through immutable
 // bindings -- which is what the two remaining cases already cover.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def propagated_literal: Int =
 {

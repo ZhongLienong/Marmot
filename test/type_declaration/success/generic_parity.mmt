@@ -3,7 +3,7 @@ module TypeDeclarationGenericParity
 // across the record, sum and newtype bodies of `type`, because all three share one
 // prologue parser and differ only in the body that follows the `=`.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Equatable.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Hashable.mmt" }
+import { IO, Equatable, Hashable }
 
 type Pair<A, B,> =
 {

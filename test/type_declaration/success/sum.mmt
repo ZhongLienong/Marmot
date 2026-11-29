@@ -3,7 +3,7 @@ module TypeDeclarationSum
 // Expected: it lowers onto the Union node - variants are namespaced under the
 // type name, and recursive variants can name the type.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 type Shape = Dot | Line(Int,) | Box(Int, Int);
 

@@ -33,9 +33,9 @@ CompilationSchedule::CompilationSchedule(const BuildGraph& build_graph)
 
 	for (const std::string& file_path : m_all_modules)
 	{
-		for (const std::string& dependency : build_graph.m_nodes.at(file_path).m_dependencies)
+		for (const ModuleName& dependency : build_graph.m_nodes.at(file_path).m_dependencies)
 		{
-			m_dependents.at(dependency).push_back(file_path);
+			m_dependents.at(build_graph.m_files_by_module.at(dependency)).push_back(file_path);
 		}
 	}
 

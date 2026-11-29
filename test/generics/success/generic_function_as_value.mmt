@@ -2,7 +2,7 @@ module GenericFunctionAsValue
 // Test: a generic function passed where a concrete function type is expected
 // is its specialization for that type.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def identity = fn<T>(x: T) -> T => x;
 

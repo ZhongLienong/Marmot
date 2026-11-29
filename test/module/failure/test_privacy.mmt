@@ -1,9 +1,9 @@
 // Test: Non-exported symbols should not be accessible
 // This should FAIL to compile - trying to access internal_helper which is not exported
 module TestPrivacy
-import { "../success/math_lib.mmt" }
+import { FixtureMath }
 
-// This should fail - internal_helper is not exported by Math module
-def test_access_private = fn() -> Int => Math::internal_helper(42);
+// This should fail - internal_helper is not exported by FixtureMath module
+def test_access_private = fn() -> Int => FixtureMath::internal_helper(42);
 
 def main = fn() -> Int => test_access_private();

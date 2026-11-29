@@ -101,6 +101,46 @@ namespace
 		return search_paths;
 	}
 
+	FieldResult<CompilationInputs::ModuleLocations> ReadModuleLocations(
+		const JsonValue* value, std::string_view member, const std::filesystem::path& base_directory, bool roots)
+	{
+		CompilationInputs::ModuleLocations locations;
+		if (value == nullptr)
+		{
+			return locations;
+		}
+		if (!value->IsObject())
+		{
+			return MarmotCompiler::Failure(std::format("{}: expected an object, found {}", member, value->KindName()));
+		}
+		for (const auto& [spelling, location] : value->AsObject())
+		{
+			const std::string where = std::format("{}.\"{}\"", member, spelling);
+			MarmotCompiler::Optional<ModuleName> name = ModuleName::Parse(spelling);
+			if (!name.HasValue() || (roots && name->Namespace() != *name))
+			{
+				return MarmotCompiler::Failure(std::format("{}: expected a {}", where, roots ? "namespace" : "module name"));
+			}
+			FieldResult<std::string> text = RequireString(location, where);
+			if (!text.HasValue())
+			{
+				return MarmotCompiler::Failure(text.Error());
+			}
+			std::filesystem::path path = Resolve(base_directory, text.Value());
+			std::error_code error;
+			if (roots && !std::filesystem::is_directory(path, error))
+			{
+				return MarmotCompiler::Failure(std::format("{}: not a directory: {}", where, path.string()));
+			}
+			if (!roots && path.extension() != ".mmt")
+			{
+				return MarmotCompiler::Failure(std::format("{}: expected an .mmt source path: {}", where, path.string()));
+			}
+			locations.emplace(std::move(name).Value(), std::move(path));
+		}
+		return locations;
+	}
+
 	FieldResult<std::pair<std::string, NativeLibraryPolicy>> ReadNativeLibrary(const JsonValue& value, std::string_view where)
 	{
 		if (!value.IsObject())
@@ -200,7 +240,7 @@ namespace MarmotBuildPlan
 			return MarmotCompiler::Failure(std::format("the plan must be a JSON object, found {}", root.KindName()));
 		}
 
-		FieldResult<void> members = RequireOnlyMembers(root, "plan", { "version", "entry", "search_paths", "native_libraries" });
+		FieldResult<void> members = RequireOnlyMembers(root, "plan", { "version", "entry", "search_paths", "module_roots", "module_files", "native_libraries" });
 		if (!members.HasValue())
 		{
 			return MarmotCompiler::Failure(members.Error());
@@ -241,6 +281,17 @@ namespace MarmotBuildPlan
 			return MarmotCompiler::Failure(search_paths.Error());
 		}
 
+		FieldResult<CompilationInputs::ModuleLocations> module_roots = ReadModuleLocations(root.Find("module_roots"), "module_roots", base_directory, true);
+		if (!module_roots.HasValue())
+		{
+			return MarmotCompiler::Failure(module_roots.Error());
+		}
+		FieldResult<CompilationInputs::ModuleLocations> module_files = ReadModuleLocations(root.Find("module_files"), "module_files", base_directory, false);
+		if (!module_files.HasValue())
+		{
+			return MarmotCompiler::Failure(module_files.Error());
+		}
+
 		FieldResult<std::unordered_map<std::string, NativeLibraryPolicy>> native_libraries = ReadNativeLibraries(root.Find("native_libraries"));
 		if (!native_libraries.HasValue())
 		{
@@ -249,6 +300,8 @@ namespace MarmotBuildPlan
 
 		plan.m_inputs = CompilationInputs()
 			.WithSearchPaths(search_paths.Value())
+			.WithModuleRoots(std::move(module_roots).Value())
+			.WithModuleFiles(std::move(module_files).Value())
 			.WithNativeLibraryPolicies(std::move(native_libraries.Value()));
 		return plan;
 	}

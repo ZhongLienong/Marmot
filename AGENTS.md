@@ -118,10 +118,9 @@ often got wrong:
   inputs, not for a loop over a large one. Building text with `acc ++ piece` is
   linear: the result shares `acc`'s buffer and writes after it in place.
 
-Tests under `test/` import the prelude by relative path
-(`"../../../projects/marmotstdlib/MarmotPrelude/IO.mmt"`). The `<IO>` form resolves through
-`MARMOT_PATH`, which on a developer machine may point at an installed prelude
-rather than this one.
+Tests under `test/` import the prelude by module name, such as `import { IO }`. Run
+them with the checkout's test runner so the build uses this checkout's prelude.
+The test build plan reads fixture locations from `test/module-files.json`.
 
 ## Compiler invariants
 

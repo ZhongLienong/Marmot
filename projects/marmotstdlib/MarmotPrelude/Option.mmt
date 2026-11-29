@@ -1,5 +1,5 @@
 module Option
-import { "Panic.mmt" }
+import { Panic }
 public export { Option, OptionMap, OptionBind, OptionIsSome, OptionIsNone, OptionOrElse, OptionUnwrap, OptionUnwrapOrElse, OptionUnwrapOrPanic }
 
 type Option<T> = None | Some(T);

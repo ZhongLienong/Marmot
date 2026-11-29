@@ -8,7 +8,7 @@ module NewtypeIterableStaysNominal
 // instance lookup, the loop below would silently sum Counter's raw values
 // (0 + 1 + 2 = 3) instead of Ticker's (1 + 11 + 21 = 33).
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/Iterable.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/Option.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/Panic.mmt", }
+import { Iterable, Option, Panic, }
 
 use Option.
 {

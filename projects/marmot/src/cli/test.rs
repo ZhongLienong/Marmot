@@ -27,6 +27,18 @@ pub(super) fn execute(
 
     let (mut plan, warnings) = plan::inputs_plan(&root, &paths::marmot_path(), version)?;
     print_warnings(&warnings);
+    let module_files = test_directory.join("module-files.json");
+    match std::fs::read_to_string(&module_files) {
+        Ok(source) => {
+            let files: std::collections::BTreeMap<String, PathBuf> = serde_json::from_str(&source)
+                .map_err(|error| format!("cannot parse {}: {error}", module_files.display()))?;
+            plan.module_files = files.into_iter()
+                .map(|(name, file)| (name, paths::display(&test_directory.join(file))))
+                .collect();
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("cannot read {}: {error}", module_files.display())),
+    }
     let vm = toolchain::find_vm(options.marmotvm.as_deref(), compiler);
     plan.add_stdlib(&vm, compiler)?;
     let plan_file = TemporaryFile::new(

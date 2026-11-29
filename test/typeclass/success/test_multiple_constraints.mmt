@@ -1,6 +1,6 @@
 module TestMultipleConstraints
 // Test: Generic function with multiple constraints
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt" }
+import { IO, Convertible }
 
 // Function that requires conversion from T to both Text and Int
 def ConvertToTextAndInt = fn<T>(value: T) -> Text where Convertible<T, Text>, Convertible<T, Int> =>

@@ -311,7 +311,7 @@ are emitted with the same shape as the full examples above.
 | Code | Stage | Example message |
 |------|-------|-----------------|
 | `NoMatch` | `Parser` | `No grammar rule matched the input.` |
-| `ModuleImportResolutionFailed` | `Module` | `Could not resolve import '<Foo>'.` |
+| `ModuleImportResolutionFailed` | `Module` | `Could not resolve import: Foo` |
 | `ModuleImportFileOpenFailed` | `Module` | `Could not open imported module file 'Foo.mmt'.` |
 | `ModuleCircularDependency` | `Module` | `Import cycle: A -> B -> A.` |
 | `ModuleDeclarationMissing` | `Module` | `File does not declare a 'module' statement.` |

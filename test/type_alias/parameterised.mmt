@@ -3,7 +3,7 @@ module Parameterised
 // Expected: the alias expands at each use site with that site's type arguments,
 // so BoxAlias<Int> and BoxAlias<Text> behave exactly as Box<Int> and Box<Text>.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 type Box<T> =
 {

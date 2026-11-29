@@ -103,10 +103,9 @@
       ]
     },
     "import": {
-      "begin": "\\b(import)\\s*(\\{)",
+      "begin": "\\b(import)\\b(?=\\s*(?:\\{|$))",
       "beginCaptures": {
-        "1": { "name": "keyword.control.marmot" },
-        "2": { "name": "keyword.operator.marmot" }
+        "1": { "name": "keyword.control.marmot" }
       },
       "end": "\\}",
       "endCaptures": {
@@ -114,10 +113,9 @@
       },
       "patterns": [
         { "include": "#comments" },
-        { "include": "#strings" },
         {
-          "name": "string.unquoted.import.marmot",
-          "match": "<[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*>"
+          "name": "entity.name.namespace.marmot",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?:[ \\t]*\\.[ \\t]*[A-Za-z_][A-Za-z0-9_]*)*"
         },
         { "include": "#operators" }
       ]

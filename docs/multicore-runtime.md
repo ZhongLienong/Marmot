@@ -91,7 +91,7 @@ Most are primitives, each one instruction of the VM, which the module declares a
 works. A primitive is called like a function, but it is not a value:
 
 ```marmot-test name=multicore/concurrency_surface path=.doc_example_multicore_surface.mmt module=MulticoreConcurrencySurface
-import { "./projects/marmotstdlib/MarmotPrelude/Concurrency.mmt", "./projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt" }
+import { Concurrency, Result }
 
 def ComputeRow = fn(row: Int, width: Int) -> Int => row * width;
 
@@ -112,7 +112,7 @@ Concurrency::Close(ch);
 - `Concurrency::Join(w)` blocks and evaluates to `Result<T, WorkerError>`:
   `Ok(value)` when the worker returned, `Err(WorkerError::Cancelled())` when it was
   cancelled, and `Err(WorkerError::Failed(message))` when it stopped with a runtime
-  error. Matching on it, as `Result::Ok(value)`, needs `MarmotPrelude/Prelude/Result.mmt`
+  error. Matching on it, as `Result::Ok(value)`, needs `MarmotPrelude/Result.mmt`
   imported. `Concurrency.mmt` declares `WorkerError`, and `JoinedOrPanic` for code that
   treats a worker failure as fatal.
 - `Concurrency::MakeChannel(capacity)` creates a typed bounded channel. It takes its

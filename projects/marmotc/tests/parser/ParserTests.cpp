@@ -107,7 +107,7 @@ namespace
 			return MarmotCompiler::Failure(std::move(lex_result.Error()));
 		}
 
-		MarmotResult::ModuleManagerResult build_graph_result = ModuleManager::GenerateBuildGraph(std::move(lex_result.Value()), source.FileName(), source.SourceLines(), MarmotDriver::EnvironmentCompilationInputs());
+		MarmotResult::ModuleManagerResult build_graph_result = ModuleManager::GenerateBuildGraph(std::move(lex_result.Value()), source.FileName(), source.SourceLines(), MarmotDriver::EnvironmentCompilationInputs(source.FileName()));
 		if (!build_graph_result.HasValue())
 		{
 			return MarmotCompiler::Failure(std::move(build_graph_result.Error()));
@@ -368,7 +368,7 @@ def decrement = 0;
 			"Main.mmt",
 			R"(module Main
 public export { local_value }
-import { "Helper.mmt" }
+import { Helper }
 use Helper.{increment, decrement}
 def local_value = 1;
 )")
@@ -378,7 +378,7 @@ def local_value = 1;
 	const std::string main_source_code =
 		R"(module Main
 public export { local_value }
-import { "Helper.mmt" }
+import { Helper }
 use Helper.{increment, decrement}
 def local_value = 1;
 )";
@@ -635,7 +635,7 @@ def hidden = 7;
 		MarmotTest::TempProjectFile(
 			"Main.mmt",
 			R"(module Main
-import { "./Secrets.mmt" }
+import { Secrets }
 def value = Secrets::hidden;
 def main = fn() -> Int => value;
 )")
@@ -644,7 +644,7 @@ def main = fn() -> Int => value;
 	const std::filesystem::path main_path = project.Path("Main.mmt");
 	const std::string main_source_code =
 		R"(module Main
-import { "./Secrets.mmt" }
+import { Secrets }
 def value = Secrets::hidden;
 def main = fn() -> Int => value;
 )";
@@ -663,7 +663,7 @@ TEST_CASE("Parser resolves dotted use imports against the full module name", "[p
 	({
 		MarmotTest::TempProjectFile
 		(
-			"MathVector.mmt",
+			"Math/Vector.mmt",
 			R"(module Math.Vector
 public export { add }
 def add = fn() -> Int => 41;
@@ -673,7 +673,7 @@ def add = fn() -> Int => 41;
 		(
 			"Main.mmt",
 			R"(module Main
-import { "./MathVector.mmt" }
+import { Math.Vector }
 use Math.Vector.{add}
 def main = fn() -> Int => add();
 )"
@@ -683,7 +683,7 @@ def main = fn() -> Int => add();
 	const std::filesystem::path main_path = project.Path("Main.mmt");
 	const std::string main_source_code =
 		R"(module Main
-import { "./MathVector.mmt" }
+import { Math.Vector }
 use Math.Vector.{add}
 def main = fn() -> Int => add();
 )";
@@ -716,7 +716,7 @@ def value = fn() -> Int => 2;
 		(
 			"Main.mmt",
 			R"(module Main
-import { "./Left.mmt", "./Right.mmt" }
+import { Left, Right }
 use Left.{value}
 use Right.{value}
 def main = fn() -> Int => value();
@@ -727,7 +727,7 @@ def main = fn() -> Int => value();
 	const std::filesystem::path main_path = project.Path("Main.mmt");
 	const std::string main_source_code =
 		R"(module Main
-import { "./Left.mmt", "./Right.mmt" }
+import { Left, Right }
 use Left.{value}
 use Right.{value}
 def main = fn() -> Int => value();
@@ -757,7 +757,7 @@ def value = fn() -> Int => 7;
 		(
 			"Main.mmt",
 			R"(module Main
-import { "./Helper.mmt" }
+import { Helper }
 use Helper.{value}
 use Helper.{value}
 def main = fn() -> Int => value();
@@ -768,7 +768,7 @@ def main = fn() -> Int => value();
 	const std::filesystem::path main_path = project.Path("Main.mmt");
 	const std::string main_source_code =
 		R"(module Main
-import { "./Helper.mmt" }
+import { Helper }
 use Helper.{value}
 use Helper.{value}
 def main = fn() -> Int => value();

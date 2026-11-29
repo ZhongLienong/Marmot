@@ -360,22 +360,6 @@ namespace
 				continue;
 			}
 
-			// `import { <IO>, <Math.Vector> }`: nothing else puts `<` after `{` or `,`.
-			if (previous->m_token_name == TokenName::LEFT_BRACE || previous->m_token_name == TokenName::COMMA)
-			{
-				size_t close = open + 1u;
-				while (close < tokens.size() && (tokens[close].m_token_name == TokenName::IDENTIFIER_LITERAL || tokens[close].m_token_name == TokenName::SINGLE_DOT))
-				{
-					close += 1u;
-				}
-				if (close > open + 1u && close < tokens.size() && tokens[close].m_token_name == TokenName::RIGHT_ANGLE)
-				{
-					brackets.insert(open);
-					brackets.insert(close);
-				}
-				continue;
-			}
-
 			if (!IsTypeLikeName(*previous))
 			{
 				continue;

@@ -1,5 +1,5 @@
 module PatternConstructorNotInScope
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../module/success/shapes_lib.mmt" }
+import { IO, ShapesLib }
 
 // A pattern reaches a constructor by the rule an expression does: qualified, or
 // through a `use`. Importing the module does not put its union in scope.

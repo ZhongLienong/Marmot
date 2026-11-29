@@ -1,7 +1,7 @@
 module GenericCallsForeign
 // An intrinsic called through an imported generic or taken as a function value.
 
-import { "generic_calls_foreign_lib.mmt", "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { GenericCallsForeignLib, IO }
 
 IO::PrintLine(#GenericCallsForeignLib::Middle([1, 2, 3, 4]) as Text);
 

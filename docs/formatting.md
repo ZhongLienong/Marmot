@@ -62,7 +62,7 @@ with the line that owns the brace.
 | `class`    | `class Name<T> { method: fn(value: T) -> Type; ... };`           |
 | `instance` | `instance Name<Type> { def method = fn(value: Type) -> Type => ...; };` |
 
-Module directives can use inline braces, as in `import { <IO> }`, or span
+Module directives can use inline braces, as in `import { IO }`, or span
 multiple lines. The formatter keeps the layout you chose.
 
 ### Line width
@@ -99,9 +99,8 @@ to one line. The grammar determines where you can add one.
 
 ### Import ordering and grouping
 
-The formatter keeps imports in source order, even in a block that mixes
-`<Module>` imports and quoted paths. It keeps separate import blocks and
-preserves blank lines between directives.
+The formatter keeps module names in source order within each import block.
+It keeps separate import blocks and preserves blank lines between directives.
 
 ### Match arm alignment
 

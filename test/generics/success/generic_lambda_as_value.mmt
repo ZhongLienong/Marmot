@@ -2,7 +2,7 @@ module GenericLambdaAsValue
 // Test: a generic lambda bound to a top-level name, then passed as a value,
 // is its specialization for the type it is passed at.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def Id = fn<T>(x: T) -> T => x;
 

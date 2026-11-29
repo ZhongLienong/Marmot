@@ -14,13 +14,13 @@ TEST_CASE("TempProject and ScopedEnvVar make system import resolution determinis
 		MarmotTest::TempProjectFile("stdlib/Std/IO.mmt", "module Std.IO\n")
 	});
 
-	const std::filesystem::path main_file_path = project.Path("Main.mmt");
 	const std::filesystem::path module_file_path = std::filesystem::weakly_canonical(project.Path("stdlib/Std/IO.mmt"));
 	const MarmotTest::ScopedEnvVar marmot_path("MARMOT_PATH", project.Path("stdlib").string());
 
-	const ImportResolver resolver(main_file_path.string(), MarmotDriver::EnvironmentCompilationInputs().SearchPaths());
-	const MarmotCompiler::Optional<std::string> resolved_import = resolver.ResolveSystemImport("Std.IO");
+	const CompilationInputs inputs = MarmotDriver::EnvironmentCompilationInputs();
+	const ImportResolver resolver(inputs);
+	const MarmotCompiler::Optional<std::filesystem::path> resolved_import = resolver.Resolve(ModuleName::Parse("Std.IO").Value());
 
 	REQUIRE(resolved_import.HasValue());
-	REQUIRE(resolved_import.Value() == module_file_path.string());
+	REQUIRE(resolved_import.Value() == module_file_path);
 }

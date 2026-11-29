@@ -3,7 +3,7 @@ module TupleDefinitionOfMatch
 // bindings' stack slots before evaluating the match, whose hidden locals are
 // numbered after them, so the program crashed with a memory access violation.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 type Op = Leaf | One(Int) | Two(Int, Int);
 

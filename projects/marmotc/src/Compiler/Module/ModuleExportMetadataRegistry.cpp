@@ -4,23 +4,23 @@
 
 ModuleExportMetadataRegistry::ModuleExportMetadataRegistry(size_t module_count)
 {
-	m_metadata_by_file.reserve(module_count);
+	m_metadata.reserve(module_count);
 }
 
-void ModuleExportMetadataRegistry::Publish(const std::string& file_path, std::shared_ptr<const ModuleExportMetadata> metadata)
+void ModuleExportMetadataRegistry::Publish(const ModuleName& name, std::shared_ptr<const ModuleExportMetadata> metadata)
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
-	m_metadata_by_file.emplace(file_path, std::move(metadata));
+	m_metadata.emplace(name, std::move(metadata));
 }
 
-std::vector<std::shared_ptr<const ModuleExportMetadata>> ModuleExportMetadataRegistry::Snapshot(std::span<const std::string> file_paths) const
+std::vector<std::shared_ptr<const ModuleExportMetadata>> ModuleExportMetadataRegistry::Snapshot(std::span<const ModuleName> names) const
 {
 	std::vector<std::shared_ptr<const ModuleExportMetadata>> snapshot;
-	snapshot.reserve(file_paths.size());
+	snapshot.reserve(names.size());
 	std::lock_guard<std::mutex> lock(m_mutex);
-	for (const std::string& file_path : file_paths)
+	for (const ModuleName& name : names)
 	{
-		snapshot.push_back(m_metadata_by_file.at(file_path));
+		snapshot.push_back(m_metadata.at(name));
 	}
 	return snapshot;
 }

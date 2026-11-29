@@ -1,5 +1,5 @@
 module MultipleVariable
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 def makeAdder = fn(a: Int, b: Int) -> fn(Int) -> Int => fn(x: Int) -> Int => a + b + x;
 

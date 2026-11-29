@@ -1,6 +1,6 @@
 module TestConstraintComprehensive
 // Test: Comprehensive test of constraint-based conversions
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt" }
+import { IO, Convertible }
 
 // Generic comparison after conversion
 def CompareAsInt = fn<T1, T2>(a: T1, b: T2) -> Text where Convertible<T1, Int>, Convertible<T2, Int> =>

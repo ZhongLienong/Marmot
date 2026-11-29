@@ -1,5 +1,5 @@
 module ListLargeRoundtrip
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/ArrayUtil.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/List.mmt", }
+import { IO, ArrayUtil, List, }
 
 // Regression: ListFromArray built the list front-to-back, which put the
 // recursive call inside Cons and so was not a tail call -- it overflowed the

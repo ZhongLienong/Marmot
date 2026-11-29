@@ -2,7 +2,7 @@ module JoinTwiceReportsTheSecond
 // A worker leaves the registry when it is joined. The second join of the same
 // worker is an error that says so, rather than one naming an internal id.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt" }
+import { IO, Concurrency, Result }
 
 use Result.
 {

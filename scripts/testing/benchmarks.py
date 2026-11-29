@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -112,6 +113,7 @@ def main(argv: list[str]) -> int:
     print(f"Build: {tree.build_type}")
 
     env = checkout_environment()
+    env["MARMOT_PATH"] = os.pathsep.join((env["MARMOT_PATH"], str(root / "benchmarks/support")))
     failures = 0
     try:
         for benchmark in benchmarks:

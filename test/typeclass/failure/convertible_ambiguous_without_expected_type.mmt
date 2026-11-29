@@ -5,6 +5,6 @@ module ConvertibleAmbiguousWithoutExpectedType
 // expected type to break the tie the call must stay ambiguous rather
 // than silently pick one.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt", }
+import { Convertible, }
 
 def value = Convertible::Convert(7);

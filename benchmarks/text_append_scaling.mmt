@@ -1,5 +1,5 @@
 module TextAppendScaling
-import { "../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../projects/marmotstdlib/MarmotPrelude/DateTime.mmt", "support/Timing.mmt", "../projects/marmotstdlib/MarmotPrelude/TextUtil.mmt" }
+import { IO, DateTime, Timing, TextUtil }
 
 // Appending one character at a time with `acc ++ "a"`, at three sizes. Linear
 // appending doubles the time with each doubling of n; a copy per append

@@ -1,5 +1,5 @@
 module GenericLambdaLocal
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Equatable.mmt" }
+import { IO, Equatable }
 
 def apply = fn(f: fn(Int) -> Int, v: Int) -> Int => f(v);
 

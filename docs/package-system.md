@@ -166,6 +166,7 @@ Recognized fields:
 - `license`
 - `repository`
 - `marmot_version`
+- `module_namespace`, the namespace bound to the package directory in the build plan
 
 Current validation:
 

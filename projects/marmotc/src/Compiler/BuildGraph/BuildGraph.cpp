@@ -12,26 +12,21 @@ namespace
 		std::unordered_map<std::string, int> m_in_degrees;
 	};
 
-	DependencyGraph BuildDependencyGraph(const std::unordered_map<std::string, BuildGraph::BuildNode>& nodes)
+	DependencyGraph BuildDependencyGraph(const BuildGraph& build)
 	{
 		DependencyGraph graph;
 
-		for (const std::pair<const std::string, BuildGraph::BuildNode>& entry : nodes)
+		for (const auto& [file, node] : build.m_nodes)
 		{
-			graph.m_dependents.emplace(entry.first, std::vector<std::string>{});
-			graph.m_in_degrees.emplace(entry.first, 0);
+			graph.m_dependents.emplace(file, std::vector<std::string>{});
+			graph.m_in_degrees.emplace(file, 0);
 		}
 
-		for (const auto& [file, node] : nodes)
+		for (const auto& [file, node] : build.m_nodes)
 		{
-			for (const std::string& dependency : node.m_dependencies)
+			for (const ModuleName& dependency : node.m_dependencies)
 			{
-				if (!nodes.contains(dependency))
-				{
-					continue;
-				}
-
-				graph.m_dependents[dependency].emplace_back(file);
+				graph.m_dependents.at(build.m_files_by_module.at(dependency)).emplace_back(file);
 				graph.m_in_degrees[file] += 1;
 			}
 		}
@@ -113,7 +108,12 @@ namespace
 	}
 }
 
+BuildGraph::BuildNode::BuildNode(ModuleName name, std::string file_name)
+	: m_name(std::move(name)), m_file_name(std::move(file_name))
+{
+}
+
 std::vector<std::vector<std::string>> BuildGraph::GetCompilationTiers() const
 {
-	return BuildTierList(GroupByLevel(ComputeLevels(BuildDependencyGraph(m_nodes))));
+	return BuildTierList(GroupByLevel(ComputeLevels(BuildDependencyGraph(*this))));
 }

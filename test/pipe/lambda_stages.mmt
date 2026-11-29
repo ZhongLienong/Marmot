@@ -1,5 +1,5 @@
 module LambdaStages
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../projects/marmotstdlib/MarmotPrelude/TextUtil.mmt" }
+import { IO, TextUtil }
 
 // A lambda written as a pipeline stage is one stage: its body ends before the next
 // `|>`, as any pipe operand does. The stages below each take the value the stage

@@ -3,7 +3,7 @@ module GenericConstructionInCallArgument
 // that needs its element type. See constructor_inference_from_later_argument.mmt
 // for the reverse order.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/ArrayUtil.mmt", }
+import { IO, ArrayUtil, }
 
 type Slot<K, V> = Empty | Occupied(K, V);
 

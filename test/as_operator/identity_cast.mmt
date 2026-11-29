@@ -2,7 +2,7 @@ module IdentityCast
 // Regression: `x as T` where x already has type T is a no-op and must
 // type-check without a Convertible<T, T> instance.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 type Inner =
 {

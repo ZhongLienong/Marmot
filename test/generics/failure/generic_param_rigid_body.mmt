@@ -2,7 +2,7 @@ module GenericParamRigidBody
 // Test: Generic parameters are rigid in function bodies.
 // Expected: SHOULD FAIL - 'T' cannot be unified to 'Text' implicitly.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def Bad = fn<T>(value: T) -> Unit =>
 {

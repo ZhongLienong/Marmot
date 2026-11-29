@@ -3,7 +3,7 @@ module QualifiedConstructor
 // brought into scope with `use`. `ShapesLib::Shade::Dark` names the union's
 // module, the union, and the variant.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "./shapes_lib.mmt" }
+import { IO, ShapesLib }
 
 def Level = fn(shade: ShapesLib::Shade) -> Int => match shade with
     case ShapesLib::Shade::Light() => 0

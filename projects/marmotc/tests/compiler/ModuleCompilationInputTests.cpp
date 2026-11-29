@@ -27,8 +27,8 @@ class Choice<T>
 		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
 import
 {
-	"Zulu.mmt",
-	"Alpha.mmt"
+	Zulu,
+	Alpha
 }
 )")
 	});
@@ -36,7 +36,7 @@ import
 	std::string expected;
 	for (size_t jobs : { 1u, 2u, 4u, 2u })
 	{
-		const MarmotDriver::CompileFileWithReportResult result = MarmotDriver::CompileFileWithReport(main, CompilationInputs().WithJobs(jobs));
+		const MarmotDriver::CompileFileWithReportResult result = MarmotDriver::CompileFileWithReport(main, CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs));
 		REQUIRE_FALSE(result.HasValue());
 		const MarmotResult::CompilerReport& report = result.Error().m_report;
 		REQUIRE(report.m_errors.Size() == 1u);

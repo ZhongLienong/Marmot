@@ -183,7 +183,7 @@ namespace
 			"  marmotc check src/Main.mmt --format json\n"
 			"  marmotc build src/Main.mmt -o target/Main.mmc\n"
 			"  marmotvm run target/Main.mmc\n\n"
-			"marmotc compiles what it is given: a file, with <Name> imports found through\n"
+			"marmotc compiles what it is given: a file, with named imports found through\n"
 			"MARMOT_PATH, or a build plan. It never runs a program: marmotvm runs what it\n"
 			"builds. Projects, packages, running and testing are the marmot tool's job:\n"
 			"  marmot run, marmot test, marmot install, marmot init\n";
@@ -580,7 +580,9 @@ namespace
 	// inputs the CLI discovers when there is no plan.
 	[[nodiscard]] MarmotDriver::CompileFileWithReportResult CompileInvocation(const Invocation& invocation)
 	{
-		CompilationInputs inputs = invocation.m_plan_inputs.ValueOr(MarmotDriver::EnvironmentCompilationInputs());
+		CompilationInputs inputs = invocation.m_plan_inputs.HasValue()
+			? invocation.m_plan_inputs.Value()
+			: MarmotDriver::EnvironmentCompilationInputs(invocation.m_source_file);
 		return MarmotDriver::CompileFileWithReport(invocation.m_source_file, std::move(inputs)
 			.WithEmitMarmotIR(invocation.m_emit_ir)
 			.WithEmitAst(invocation.m_emit_ast)

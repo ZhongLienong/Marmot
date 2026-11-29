@@ -2,9 +2,8 @@
 
 `projects/marmotstdlib/MarmotPrelude/` is the standard-library layer that ships with the repository. It wraps the runtime FFI surface in Marmot-facing modules and collects the core algebraic data types, collections, and built-in helpers that ordinary programs use. Installed projects continue to use the conventional `MarmotPrelude/` directory name.
 
-For an example that imports from `./projects/`, put the source file at the
-repository root. If the prelude is on `MARMOT_PATH`, you can use
-`import { <IO> }` from any directory.
+Put the checkout's prelude directory on `MARMOT_PATH` to run these examples
+against it from any directory.
 
 Complete `.mmt` source files still need an explicit `module` declaration even when a focused snippet below omits it.
 
@@ -13,14 +12,14 @@ Complete `.mmt` source files still need an explicit `module` declaration even wh
 
 ## Module Map
 
-- `Prelude/Option.mmt`, `Prelude/Result.mmt`, and `Prelude/List.mmt` provide the core ADTs and helper functions used throughout the rest of the prelude.
-- `Collections/Map.mmt` and `Collections/Set.mmt` provide persistent hash-based collections. `Map::With` adds or replaces an entry, and `Map::Without` removes one. Sets support single-element updates, union, intersection, and difference.
+- `Option.mmt`, `Result.mmt`, and `List.mmt` provide the core ADTs and helper functions used throughout the rest of the prelude.
+- `Map.mmt` and `Set.mmt` provide persistent hash-based collections. `Map::With` adds or replaces an entry, and `Map::Without` removes one. Sets support single-element updates, union, intersection, and difference.
 - `IO.mmt`, `System.mmt`, and `DateTime.mmt` are the effectful modules. Their public surface favors `Option` and `Result` wrappers rather than sentinel return values.
 - `TextUtil.mmt`, `ArrayUtil.mmt`, `Path.mmt`, and `Math.mmt` provide the common text, array, path, and numeric helpers that sit above the raw runtime builtins.
 - `Concatenable.mmt`, `Convertible.mmt`, `Countable.mmt`, `Equatable.mmt`, `Hashable.mmt`, `Indexable.mmt`, `Iterable.mmt`, `Numeric.mmt`, `Orderable.mmt`, and `Transferable.mmt` expose the helper and typeclass surface used by operators, collections, and concurrency.
 - `Iter.mmt` provides lazy sequence pipelines over any `Iterable`. See [Sequence Pipelines](#sequence-pipelines).
 - `Json.mmt` parses and encodes JSON using a `Json` union and typed errors. `JNumber` stores the exact numeric spelling as `Text`. Objects store ordered key-value pairs, including duplicate keys. Syntax errors report a zero-based code-point offset, and container nesting is limited to 256 levels.
-- `Prelude/Panic.mmt` contains the simple panic helper used by many tests and examples.
+- `Panic.mmt` contains the simple panic helper used by many tests and examples.
 - References are part of the language: `Ref<T>` and the `ref`, `*` and `:=` forms need no import. See [References](type-system.md#references).
 - `Concurrency.mmt` exports the VM primitives `Spawn`, `Send`, `Close`, `IsDone`, and `Cancel`. `MakeChannel` is a Marmot function over a private primitive with `where Transferable<T>`. `Join` and `Receive` are Marmot functions that construct `Result<T, WorkerError>` and `Option<T>` from private primitive outcomes. `WorkerError` has `Cancelled` and `Failed(Text)` variants. `JoinedOrPanic` treats worker failure as fatal, and `ParallelMap` maps over chunks using `Spawn` and `Join`.
 
@@ -45,7 +44,7 @@ The prelude is not only collections and IO wrappers. It also ships the public he
   of its captures. A captured `Worker<T>` keeps its original owner. Using
   that handle from another VM raises `InvalidWorkerHandle`.
   See [Multicore Runtime](multicore-runtime.md#value-transfer-and-the-transferable-typeclass).
-- `Prelude/Panic` provides `Panic::Panic`, which is used heavily by the regression tests and small examples.
+- `Panic` provides `Panic::Panic`, which is used heavily by the regression tests and small examples.
 
 ## Sequence Pipelines
 
@@ -77,7 +76,7 @@ A stage's element type is tied to its source by an equality constraint
 
 ## Result Naming
 
-`Prelude/Result.mmt` uses `Result::Ok` and `Result::Err` as the only public constructor spellings.
+`Result.mmt` uses `Result::Ok` and `Result::Err` as the only public constructor spellings.
 
 Migration note:
 
@@ -92,10 +91,10 @@ Migration note:
 ```marmot-test name=prelude/typed_io_system path=.doc_example_prelude_typed_io_system.mmt module=PreludeTypedIOSystem
 import
 {
-    "./projects/marmotstdlib/MarmotPrelude/IO.mmt",
-    "./projects/marmotstdlib/MarmotPrelude/System.mmt",
-    "./projects/marmotstdlib/MarmotPrelude/Prelude/Option.mmt",
-    "./projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt"
+    IO,
+    System,
+    Option,
+    Result
 }
 use Option.{Option}
 use Result.{Result}
@@ -153,7 +152,7 @@ The raw foreign declarations remain module-internal implementation details and a
 `DateTime` exposes explicit local and UTC structs instead of leaving callers to reconstruct ambient parts manually.
 
 ```marmot-test name=prelude/datetime path=.doc_example_prelude_datetime.mmt module=PreludeDateTime
-import { "./projects/marmotstdlib/MarmotPrelude/DateTime.mmt" }
+import { DateTime }
 
 def local = DateTime::LocalNow();
 def utc = DateTime::UtcNow();
@@ -177,8 +176,8 @@ Public date/time entry points:
 ```marmot-test name=prelude/text_array_helpers path=.doc_example_prelude_text_array_helpers.mmt module=PreludeTextArrayHelpers
 import
 {
-    "./projects/marmotstdlib/MarmotPrelude/TextUtil.mmt",
-    "./projects/marmotstdlib/MarmotPrelude/ArrayUtil.mmt"
+    TextUtil,
+    ArrayUtil
 }
 
 def words = TextUtil::Split(TextUtil::Trim("  alpha beta  "), " ");
@@ -224,11 +223,11 @@ Public lexical path helpers in `Path` recognize both `/` and `\` as separators, 
 
 The core prelude modules stay intentionally small:
 
-- `Prelude/Option.mmt`: `Option`, `OptionMap`, `OptionBind`, `OptionIsSome`, `OptionIsNone`, `OptionOrElse`, `OptionUnwrap`, `OptionUnwrapOrElse`, `OptionUnwrapOrPanic`
-- `Prelude/Result.mmt`: `Result`, `ResultMap`, `ResultBind`, `ResultMapError`, `ResultIsOk`, `ResultIsError`, `ResultUnwrap`, `ResultUnwrapOrElse`, `ResultUnwrapOrPanic`
-- `Prelude/List.mmt`: `List`, `ListMap`, `ListLength`, `ListAppend`, `ListFilter`, `ListReverse`, `ListFold`, `ListFromArray`, `ListToArray`
-- `Collections/Map.mmt`: `Empty`, `Count`, `IsEmpty`, `Get`, `GetOr`, `ContainsKey`, `With`, `Without`, `Entries`, `Keys`, `Values`, `IterNew`
-- `Collections/Set.mmt`: `SetEmpty`, `SetCount`, `SetIsEmpty`, `SetWith`, `SetWithout`, `SetHas`, `SetToArray`, `SetIterNew`, `SetUnion`, `SetIntersection`, `SetDifference`
+- `Option.mmt`: `Option`, `OptionMap`, `OptionBind`, `OptionIsSome`, `OptionIsNone`, `OptionOrElse`, `OptionUnwrap`, `OptionUnwrapOrElse`, `OptionUnwrapOrPanic`
+- `Result.mmt`: `Result`, `ResultMap`, `ResultBind`, `ResultMapError`, `ResultIsOk`, `ResultIsError`, `ResultUnwrap`, `ResultUnwrapOrElse`, `ResultUnwrapOrPanic`
+- `List.mmt`: `List`, `ListMap`, `ListLength`, `ListAppend`, `ListFilter`, `ListReverse`, `ListFold`, `ListFromArray`, `ListToArray`
+- `Map.mmt`: `Empty`, `Count`, `IsEmpty`, `Get`, `GetOr`, `ContainsKey`, `With`, `Without`, `Entries`, `Keys`, `Values`, `IterNew`
+- `Set.mmt`: `SetEmpty`, `SetCount`, `SetIsEmpty`, `SetWith`, `SetWithout`, `SetHas`, `SetToArray`, `SetIterNew`, `SetUnion`, `SetIntersection`, `SetDifference`
 
 ## Math
 

@@ -17,7 +17,7 @@ namespace
 	{
 		return MarmotTest::TempProject
 		({
-			MarmotTest::TempProjectFile("src/Main.mmt", "module Main\nimport { <Greeting> }\ndef main = fn() -> Int => Greeting::Answer();\n"),
+			MarmotTest::TempProjectFile("src/Main.mmt", "module Main\nimport { Greeting }\ndef main = fn() -> Int => Greeting::Answer();\n"),
 			MarmotTest::TempProjectFile("lib/Greeting.mmt", "module Greeting\npublic export { Answer }\ndef Answer = fn() -> Int => 42;\n"),
 			MarmotTest::TempProjectFile("native/bin/native.dll", "not a library\n"),
 		});
@@ -42,7 +42,7 @@ TEST_CASE("A program compiled from a plan sees only the plan's search paths", "[
 	REQUIRE(without_lib.HasValue());
 	const MarmotDriver::CompileFileWithReportResult failed = MarmotDriver::CompileFileWithReport(without_lib->m_entry.Value(), without_lib->m_inputs);
 	REQUIRE_FALSE(failed.HasValue());
-	CHECK(failed.Error().Rendered().find("Could not resolve import: <Greeting>") != std::string::npos);
+	CHECK(failed.Error().Rendered().find("Could not resolve import: Greeting") != std::string::npos);
 
 	const MarmotBuildPlan::PlanResult with_lib = MarmotBuildPlan::Parse(R"({"version": 1, "entry": "src/Main.mmt", "search_paths": ["lib"]})", project.Root());
 	REQUIRE(with_lib.HasValue());

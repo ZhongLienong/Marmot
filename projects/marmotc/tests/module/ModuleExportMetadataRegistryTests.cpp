@@ -22,9 +22,9 @@ TEST_CASE("Dependency snapshots preserve import order and own the export metadat
 	std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies;
 	{
 		ModuleExportMetadataRegistry registry(2u);
-		registry.Publish("Alpha.mmt", MakeExportMetadata("Alpha"));
-		registry.Publish("Zulu.mmt", MakeExportMetadata("Zulu"));
-		dependencies = registry.Snapshot(std::vector<std::string>{ "Zulu.mmt", "Alpha.mmt" });
+		registry.Publish(ModuleName::Parse("Alpha").Value(), MakeExportMetadata("Alpha"));
+		registry.Publish(ModuleName::Parse("Zulu").Value(), MakeExportMetadata("Zulu"));
+		dependencies = registry.Snapshot(std::vector<ModuleName>{ ModuleName::Parse("Zulu").Value(), ModuleName::Parse("Alpha").Value() });
 	}
 	REQUIRE(dependencies.size() == 2u);
 	CHECK(dependencies[0]->m_module_name == "Zulu");
@@ -34,8 +34,8 @@ TEST_CASE("Dependency snapshots preserve import order and own the export metadat
 TEST_CASE("Dependency snapshots stay stable during independent publications", "[module][publication]")
 {
 	ModuleExportMetadataRegistry registry(129u);
-	registry.Publish("Origin.mmt", MakeExportMetadata("Origin"));
-	const std::vector<std::string> imports{ "Origin.mmt" };
+	registry.Publish(ModuleName::Parse("Origin").Value(), MakeExportMetadata("Origin"));
+	const std::vector<ModuleName> imports{ ModuleName::Parse("Origin").Value() };
 	const std::vector<std::shared_ptr<const ModuleExportMetadata>> original = registry.Snapshot(imports);
 	std::barrier phase(2);
 	bool stable = true;
@@ -48,7 +48,7 @@ TEST_CASE("Dependency snapshots stay stable during independent publications", "[
 				{
 					phase.arrive_and_wait();
 					const std::string name = "Sibling" + std::to_string(index);
-					registry.Publish(name + ".mmt", MakeExportMetadata(name));
+					registry.Publish(ModuleName::Parse(name).Value(), MakeExportMetadata(name));
 				}
 			}
 		);

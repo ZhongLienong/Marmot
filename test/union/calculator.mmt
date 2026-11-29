@@ -1,5 +1,5 @@
 module Calculator
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 type Expr = Num(Float) | Add(Expr, Expr) | Sub(Expr, Expr) | Mul(Expr, Expr) | Div(Expr, Expr);
 

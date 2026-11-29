@@ -1,5 +1,5 @@
 module PropositionalLogic
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 type LogicExpr = Var(Text) | And(LogicExpr, LogicExpr) | Or(LogicExpr, LogicExpr) | Not(LogicExpr);
 

@@ -61,13 +61,13 @@ Key rules:
 
 Import forms:
 
-- System import: `import { <IO> }`
-- Path import: `import { "./helpers.mmt" }`
+- Named import: `import { App.Helpers, IO }`
 
 Resolution behavior:
 
-- System imports are resolved through the search paths the compiler is given: a build plan's, or `MARMOT_PATH` when `marmotc` compiles a file on its own.
-- Path imports are resolved relative to the importing file.
+- Imports resolve through the build plan's module locations and search paths. A
+  standalone invocation supplies the entry directory and `MARMOT_PATH`.
+- An imported file must declare the requested module name.
 - Duplicate module names are rejected.
 - Circular dependencies are rejected.
 - For a `foreign ... from "name"` declaration, the compiler records the

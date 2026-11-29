@@ -99,14 +99,20 @@ namespace MarmotDriver
 		return rendered;
 	}
 
-	CompilationInputs EnvironmentCompilationInputs()
+	CompilationInputs EnvironmentCompilationInputs(const std::filesystem::path& entry)
 	{
-		return CompilationInputs().WithSearchPaths(ReadPathList("MARMOT_PATH"));
+		std::vector<std::filesystem::path> roots = ReadPathList("MARMOT_PATH");
+		if (!entry.empty())
+		{
+			roots.insert(roots.begin(), std::filesystem::absolute(entry).parent_path());
+		}
+		return CompilationInputs().WithSearchPaths(roots);
 	}
 
 	MarmotResult::CompiledProgramReportResult CompileSourceWithReport(std::string source_code, std::string file_name)
 	{
-		return CompileSourceWithReport(std::move(source_code), std::move(file_name), EnvironmentCompilationInputs());
+		CompilationInputs inputs = EnvironmentCompilationInputs(file_name);
+		return CompileSourceWithReport(std::move(source_code), std::move(file_name), std::move(inputs));
 	}
 
 	MarmotResult::CompiledProgramReportResult CompileSourceWithReport(std::string source_code, std::string file_name, CompilationInputs inputs)
@@ -116,7 +122,7 @@ namespace MarmotDriver
 
 	CompileFileWithReportResult CompileFileWithReport(const std::filesystem::path& file_path)
 	{
-		return CompileFileWithReport(file_path, EnvironmentCompilationInputs());
+		return CompileFileWithReport(file_path, EnvironmentCompilationInputs(file_path));
 	}
 
 	CompileFileWithReportResult CompileFileWithReport(const std::filesystem::path& file_path, CompilationInputs inputs)

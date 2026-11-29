@@ -1,8 +1,8 @@
 # Marmot
 
 `bin` holds `marmot`, the project tool, with the `marmotc` compiler and the
-`marmotvm` VM it drives. `MarmotPrelude` is the prelude that `<IO>` and the other
-`<Name>` imports resolve against.
+`marmotvm` VM it drives. `MarmotPrelude` contains `IO` and the other prelude
+modules that the compiler loads by name.
 
 Run the setup script once from this folder, then open a new terminal:
 

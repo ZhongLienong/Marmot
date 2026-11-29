@@ -14,11 +14,6 @@
 
 namespace
 {
-	std::filesystem::path RepositoryRoot()
-	{
-		return std::filesystem::path(MARMOT_REPO_ROOT);
-	}
-
 	std::string MarmotPathLiteral(const std::filesystem::path& path)
 	{
 		std::error_code error_code;
@@ -50,8 +45,6 @@ namespace
 
 TEST_CASE("VM executes file-backed runtime behavior inside a temporary directory", "[runtime][vm][filesystem]")
 {
-	const std::filesystem::path io_module_path = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude" / "IO.mmt";
-	const std::filesystem::path result_module_path = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude" / "Prelude" / "Result.mmt";
 	const MarmotTest::TempDir temp_dir("marmot-runtime-files");
 	const std::filesystem::path data_file_path = temp_dir.Path() / "state.txt";
 	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeFileIO.mmt";
@@ -59,7 +52,7 @@ TEST_CASE("VM executes file-backed runtime behavior inside a temporary directory
 	const std::string source_code = std::format
 	(
 		R"(module RuntimeFileIO
-import {{ "{}", "{}" }}
+import {{ IO, Result }}
 use IO.{{IOError}}
 use Result.{{Result}}
 def DescribeWrite = fn(result: Result<Unit, IOError>) -> Text => {{
@@ -80,8 +73,6 @@ IO::PrintLine(if exists then "exists" else "missing");
 IO::PrintLine(DescribeRead(contents));
 def main = fn() -> Int => 0;
 )",
-		MarmotPathLiteral(io_module_path),
-		MarmotPathLiteral(result_module_path),
 		MarmotPathLiteral(data_file_path),
 		MarmotPathLiteral(data_file_path),
 		MarmotPathLiteral(data_file_path)
@@ -102,8 +93,6 @@ TEST_CASE("VM reports reading a directory as an IO error", "[runtime][vm][filesy
 {
 	// Linux opens a directory as a stream that reads nothing, which read back as
 	// an empty file.
-	const std::filesystem::path io_module_path = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude" / "IO.mmt";
-	const std::filesystem::path result_module_path = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude" / "Prelude" / "Result.mmt";
 	const MarmotTest::TempDir temp_dir("marmot-runtime-directory");
 	const std::filesystem::path directory_path = temp_dir.Path() / "folder";
 	std::filesystem::create_directories(directory_path);
@@ -112,7 +101,7 @@ TEST_CASE("VM reports reading a directory as an IO error", "[runtime][vm][filesy
 	const std::string source_code = std::format
 	(
 		R"(module RuntimeDirectoryRead
-import {{ "{}", "{}" }}
+import {{ IO, Result }}
 use Result.{{Result}}
 match IO::TryReadFile("{}") with
     case Result::Ok(_) => IO::PrintLine("text read")
@@ -121,8 +110,6 @@ match IO::TryReadBinaryFile("{}") with
     case Result::Ok(_) => IO::PrintLine("bytes read")
     case Result::Err(_) => IO::PrintLine("bytes failed");
 )",
-		MarmotPathLiteral(io_module_path),
-		MarmotPathLiteral(result_module_path),
 		MarmotPathLiteral(directory_path),
 		MarmotPathLiteral(directory_path)
 	);
@@ -137,15 +124,12 @@ match IO::TryReadBinaryFile("{}") with
 
 TEST_CASE("VM captures stderr emitted by runtime code", "[runtime][vm][stderr]")
 {
-	const std::filesystem::path io_module_path = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude" / "IO.mmt";
 
-	const std::string source_code = std::format(
-		R"(module RuntimeStderr
-import {{ "{}" }}
+	const std::string source_code = R"(module RuntimeStderr
+import { IO }
 IO::PrintErrorLine("panic on stderr");
 def main = fn() -> Int => 0;
-)",
-		MarmotPathLiteral(io_module_path));
+)";
 
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> run_result =
 		MarmotTest::ExecuteSnippet(source_code, "RuntimeStderr.mmt");
@@ -158,27 +142,24 @@ def main = fn() -> Int => 0;
 
 TEST_CASE("VM gives a closure the same result on repeated calls inside one scope", "[runtime][vm][closure]")
 {
-	const std::filesystem::path io_module_path = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude" / "IO.mmt";
 
-	const std::string source_code = std::format(
-		R"(module RuntimeClosure
-import {{ "{}" }}
-def values = {{
+	const std::string source_code = R"(module RuntimeClosure
+import { IO }
+def values = {
 	def y = 5;
 	def f = fn(z : Int) -> Int => y + z;
 	def first = f(2);
 	def second = f(2);
 	(first, second)
-}};
+};
 match values with
-	case (first, second) => {{
+	case (first, second) => {
 		IO::PrintLine(first as Text);
 		IO::PrintLine(second as Text)
-	}}
+	}
 ;
 def main = fn() -> Int => 0;
-)",
-		MarmotPathLiteral(io_module_path));
+)";
 
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> run_result =
 		MarmotTest::ExecuteSnippet(source_code, "RuntimeClosure.mmt");
@@ -191,11 +172,9 @@ def main = fn() -> Int => 0;
 
 TEST_CASE("VM executes tuple destructuring and backward ranges in-process", "[runtime][vm][aggregate]")
 {
-	const std::filesystem::path io_module_path = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude" / "IO.mmt";
 
-	const std::string source_code = std::format(
-		R"(module RuntimeAggregate
-import {{ "{}" }}
+	const std::string source_code = R"(module RuntimeAggregate
+import { IO }
 def pair = (2, 3);
 def tuple_sum = match pair with
 	case (x, y) => x + y
@@ -207,8 +186,7 @@ def total = SumFrom([i for i in backward], 0);
 IO::PrintLine("tuple_sum=" ++ (tuple_sum as Text));
 IO::PrintLine("range_sum=" ++ (total as Text));
 def main = fn() -> Int => 0;
-)",
-		MarmotPathLiteral(io_module_path));
+)";
 
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> run_result =
 		MarmotTest::ExecuteSnippet(source_code, "RuntimeAggregate.mmt");
@@ -305,12 +283,10 @@ TEST_CASE("VM reports an error inside an imported generic in the generic's own f
 	const std::filesystem::path library_path = temp_dir.Path() / "GenericOriginLib.mmt";
 	std::ofstream(library_path) << "module GenericOriginLib\npublic export { Sixth }\n\ndef Sixth = fn<T>(values: Array<T>) -> T => values[5];\n";
 	const std::filesystem::path source_file_path = temp_dir.Path() / "GenericOriginMain.mmt";
-	const std::string source_code = std::format(
-		R"(module GenericOriginMain
-import {{ "{}" }}
+	const std::string source_code = R"(module GenericOriginMain
+import { GenericOriginLib }
 def value = GenericOriginLib::Sixth([1, 2]);
-)",
-		MarmotPathLiteral(library_path));
+)";
 	std::ofstream(source_file_path) << source_code;
 
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> run_result =

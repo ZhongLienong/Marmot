@@ -1,5 +1,5 @@
 module RefWriteBarrier
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def Churn = fn(index: Int, total: Int) -> Int => if index >= 100000 then total else
 {

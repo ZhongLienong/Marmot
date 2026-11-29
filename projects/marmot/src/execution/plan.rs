@@ -3,6 +3,7 @@ use crate::project::manifest::{self, PACKAGE_MANIFEST};
 use crate::project::packages::{self, Mode};
 use crate::project::version::Version;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
@@ -18,6 +19,10 @@ pub(crate) struct Plan {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) entry: Option<String>,
     pub(crate) search_paths: Vec<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) module_roots: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) module_files: BTreeMap<String, String>,
     pub(crate) native_libraries: Vec<PlanNativeLibrary>,
 }
 
@@ -213,23 +218,54 @@ fn shell(command: &str) -> Command {
 /// Search paths for sources under `directory`, and any warnings about the
 /// project's packages. Inside a project this resolves and installs packages
 /// when the lockfile is missing or out of date.
+struct SourceInputs {
+    search_paths: Vec<PathBuf>,
+    module_roots: BTreeMap<String, PathBuf>,
+    warnings: Vec<String>,
+}
+
 fn inputs(
     directory: &Path,
     environment: &[PathBuf],
     compiler: &Version,
     mode: Mode,
-) -> Result<(Vec<PathBuf>, Vec<String>), String> {
+) -> Result<SourceInputs, String> {
     match manifest::find_workspace(directory)? {
         Some(workspace) => {
             let prepared = packages::prepare(&workspace, mode, environment, compiler)?;
-            Ok((prepared.search_paths, prepared.warnings))
+            let mut module_roots = BTreeMap::new();
+            let workspace_root = workspace.root.join(&workspace.source_dir);
+            let sources = std::iter::once((workspace.module_namespace.as_ref(), &workspace_root))
+                .chain(prepared.graph.packages.values().map(|package| {
+                    (package.manifest.module_namespace.as_ref(), &package.manifest.directory)
+                }));
+            for (namespace, directory) in sources {
+                if let Some(namespace) = namespace
+                    && let Some(previous) = module_roots.insert(namespace.clone(), directory.clone())
+                {
+                    return Err(format!(
+                        "Module namespace '{namespace}' is assigned to both {} and {}.",
+                        previous.display(), directory.display(),
+                    ));
+                }
+            }
+            Ok(SourceInputs {
+                search_paths: prepared.search_paths,
+                module_roots,
+                warnings: prepared.warnings,
+            })
         }
         None => {
             let mut directories = DirectoryList::default();
+            directories.push(directory.to_path_buf());
             for path in environment {
                 directories.push(path.clone());
             }
-            Ok((directories.into_vec(), Vec::new()))
+            Ok(SourceInputs {
+                search_paths: directories.into_vec(),
+                module_roots: BTreeMap::new(),
+                warnings: Vec::new(),
+            })
         }
     }
 }
@@ -237,9 +273,8 @@ fn inputs(
 fn assemble(
     entry: Option<&Path>,
     directory: &Path,
-    search_paths: Vec<PathBuf>,
+    sources: &mut SourceInputs,
     compiler: &Version,
-    warnings: &mut Vec<String>,
     mode: Mode,
 ) -> Result<Plan, String> {
     Ok(Plan {
@@ -248,12 +283,17 @@ fn assemble(
         native_libraries: if mode == Mode::ReadOnly {
             Vec::new()
         } else {
-            native_libraries(directory, &search_paths, compiler, warnings)?
+            native_libraries(directory, &sources.search_paths, compiler, &mut sources.warnings)?
         },
-        search_paths: search_paths
+        search_paths: sources.search_paths
             .iter()
+            .filter(|path| !sources.module_roots.values().any(|root| root == *path))
             .map(|path| paths::display(path))
             .collect(),
+        module_roots: sources.module_roots.iter()
+            .map(|(name, path)| (name.clone(), paths::display(path)))
+            .collect(),
+        module_files: BTreeMap::new(),
     })
 }
 
@@ -285,16 +325,15 @@ fn entry_plan(
         return Err(format!("no such file: {}", entry.display()));
     }
     let entry_directory = entry.parent().map(Path::to_path_buf).unwrap_or_default();
-    let (search_paths, mut warnings) = inputs(&entry_directory, environment, compiler, mode)?;
+    let mut sources = inputs(&entry_directory, environment, compiler, mode)?;
     let plan = assemble(
         Some(&entry),
         &entry_directory,
-        search_paths,
+        &mut sources,
         compiler,
-        &mut warnings,
         mode,
     )?;
-    Ok((plan, warnings))
+    Ok((plan, sources.warnings))
 }
 
 /// A plan with no entry, for compiling every file under `directory` (tests).
@@ -304,17 +343,15 @@ pub(crate) fn inputs_plan(
     compiler: &Version,
 ) -> Result<(Plan, Vec<String>), String> {
     let directory = paths::absolute(directory);
-    let (search_paths, mut warnings) =
-        inputs(&directory, environment, compiler, Mode::PreferLockfile)?;
+    let mut sources = inputs(&directory, environment, compiler, Mode::PreferLockfile)?;
     let plan = assemble(
         None,
         &directory,
-        search_paths,
+        &mut sources,
         compiler,
-        &mut warnings,
         Mode::PreferLockfile,
     )?;
-    Ok((plan, warnings))
+    Ok((plan, sources.warnings))
 }
 
 #[cfg(test)]

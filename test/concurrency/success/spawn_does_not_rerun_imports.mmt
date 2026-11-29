@@ -1,7 +1,7 @@
 module SpawnDoesNotRerunImports
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt" }
+import { Concurrency, Result }
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "./spawn_does_not_rerun_imports_lib.mmt" }
+import { IO, SpawnDoesNotRerunImportsLib }
 
 // Each spawned worker used to re-execute every imported module's initializer, so
 // the library's "initialized" line printed once more per spawn. The workers must

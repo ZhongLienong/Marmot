@@ -20,7 +20,7 @@ module GenericConstructionInMethodArgument
 // reaches the no-expected-type path this test pins. The second instance is
 // what makes the index-0 candidate set ambiguous. Do not remove it.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/ArrayUtil.mmt", }
+import { IO, ArrayUtil, }
 
 type Slot<K, V> = Empty | Occupied(K, V);
 

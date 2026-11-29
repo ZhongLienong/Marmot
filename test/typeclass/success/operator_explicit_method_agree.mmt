@@ -7,7 +7,7 @@ module OperatorExplicitMethodAgree
 // generic function. Instance selection is argument-directed; the
 // expected type only breaks ties, which is what `Convertible` needs.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Countable.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Concatenable.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt", }
+import { IO, Countable, Concatenable, Convertible, }
 
 def Same = fn<T>(value: T) -> T => value;
 

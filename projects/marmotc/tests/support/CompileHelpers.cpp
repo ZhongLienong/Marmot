@@ -63,7 +63,7 @@ namespace
 			return MarmotCompiler::Failure(std::move(lex_result.Error()));
 		}
 
-		MarmotResult::ModuleManagerResult build_graph_result = ModuleManager::GenerateBuildGraph(std::move(lex_result.Value()), source.FileName(), source.SourceLines(), MarmotDriver::EnvironmentCompilationInputs());
+		MarmotResult::ModuleManagerResult build_graph_result = ModuleManager::GenerateBuildGraph(std::move(lex_result.Value()), source.FileName(), source.SourceLines(), MarmotDriver::EnvironmentCompilationInputs(source.FileName()));
 		if (!build_graph_result.HasValue())
 		{
 			return MarmotCompiler::Failure(std::move(build_graph_result.Error()));
@@ -320,7 +320,7 @@ namespace MarmotTest
 
 		MarmotResult::CompiledProgramReportResult compile_result = MarmotDriver::CompileSourceWithReport(
 			std::string(source.SourceCode()), source.FileName(),
-			MarmotDriver::EnvironmentCompilationInputs().WithNativeLibraryPolicies({ { "marmotstdlib", NativeLibraryPolicy{ .m_thread_safe = true } } }));
+			MarmotDriver::EnvironmentCompilationInputs(source.FileName()).WithNativeLibraryPolicies({ { "marmotstdlib", NativeLibraryPolicy{ .m_thread_safe = true } } }));
 		if (!compile_result.HasValue())
 		{
 			// Execution helpers keep a single-error surface for legacy tests; compile-time

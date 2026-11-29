@@ -1,5 +1,5 @@
 module ParallelMapTest
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Iter.mmt", "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { Concurrency, Result, Iter, IO }
 
 // Concurrency::ParallelMap is written in Marmot, in Concurrency.mmt: it chunks the
 // array and spawns a lambda per chunk that captured `work`. This is the spec's last

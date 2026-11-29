@@ -56,6 +56,7 @@ def every_workload() -> list[Path]:
 def run_workload(exe: Path, workload: Path, prefix: bool) -> dict[str, float]:
     # marmotc builds the workload; the matching marmotvm runs what is measured.
     environment = checkout_environment()
+    environment["MARMOT_PATH"] = os.pathsep.join((environment["MARMOT_PATH"], str(ROOT / "benchmarks/support")))
     with tempfile.TemporaryDirectory(prefix="marmot-bench-") as directory:
         scratch = Path(directory)
         program = scratch / (workload.stem + ".mmc")

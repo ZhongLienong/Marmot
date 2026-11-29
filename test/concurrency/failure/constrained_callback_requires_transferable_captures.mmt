@@ -1,5 +1,5 @@
 module ConstrainedCallbackRequiresTransferableCaptures
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Transferable.mmt" }
+import { Concurrency, Transferable }
 
 def Start = fn(cell: Ref<Int>) -> Array<Int> => Concurrency::ParallelMap([1, 2], fn(value: Int) -> Int => value + (*cell), 1);
 

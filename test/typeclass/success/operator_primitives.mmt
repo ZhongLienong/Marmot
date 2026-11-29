@@ -1,5 +1,5 @@
 module OperatorPrimitives
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Numeric.mmt" }
+import { IO, Numeric }
 
 IO::PrintLine(Add::Add(9223372036854775807, 1) as Text);
 IO::PrintLine(Subtract::Subtract(-9223372036854775808, 1) as Text);

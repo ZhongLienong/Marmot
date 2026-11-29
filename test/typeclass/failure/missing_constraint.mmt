@@ -1,6 +1,6 @@
 module MissingConstraint
 // Test: Generic function trying to use 'as' without constraint should fail
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt" }
+import { IO, Convertible }
 
 // This should fail at type checking because there's no Convertible<T, Text> constraint
 def ToTextMissingConstraint = fn<T>(value: T) -> Text =>

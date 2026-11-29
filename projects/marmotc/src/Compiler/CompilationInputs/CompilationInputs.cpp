@@ -49,6 +49,28 @@ const std::vector<std::filesystem::path>& CompilationInputs::SearchPaths() const
 	return m_search_paths;
 }
 
+CompilationInputs CompilationInputs::WithModuleRoots(ModuleLocations roots) &&
+{
+	m_module_roots = std::move(roots);
+	return std::move(*this);
+}
+
+const CompilationInputs::ModuleLocations& CompilationInputs::ModuleRoots() const
+{
+	return m_module_roots;
+}
+
+CompilationInputs CompilationInputs::WithModuleFiles(ModuleLocations files) &&
+{
+	m_module_files = std::move(files);
+	return std::move(*this);
+}
+
+const CompilationInputs::ModuleLocations& CompilationInputs::ModuleFiles() const
+{
+	return m_module_files;
+}
+
 CompilationInputs CompilationInputs::WithSourceOverlays(SourceOverlays overlays) &&
 {
 	SourceOverlays canonical;

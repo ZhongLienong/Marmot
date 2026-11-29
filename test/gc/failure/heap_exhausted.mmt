@@ -1,5 +1,5 @@
 module HeapExhausted
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 // Every text stays reachable from the array, so the collector frees nothing and
 // the heap runs out. That used to dereference the null slot the allocator

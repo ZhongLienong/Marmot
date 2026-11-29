@@ -275,12 +275,12 @@ TEST_CASE("Formatter writes type arguments without spaces and comparisons with t
 {
 	const std::string source_code =
 		"module Main\n"
-		"import { <IO>, <Math.Vector> }\n"
+		"import { IO, Math . Vector }\n"
 		"type Holder = { entries: Array < Map::Map < Text, Array < Int > > >, count: Int };\n"
 		"def Pick = fn < T >(values: Array < T >, limit: Int) -> Bool => (#values < limit) && (limit > 0);\n";
 
 	const std::string formatted = FormatOrFail(source_code, "TypeArguments.mmt");
-	CHECK(formatted.find("import { <IO>, <Math.Vector> }\n") != std::string::npos);
+	CHECK(formatted.find("import { IO, Math.Vector }\n") != std::string::npos);
 	CHECK(formatted.find("    entries: Array<Map::Map<Text, Array<Int>>>,\n") != std::string::npos);
 	CHECK(formatted.find("def Pick = fn<T>(values: Array<T>, limit: Int) -> Bool => (#values < limit) && (limit > 0);") != std::string::npos);
 	RequireIdempotent(source_code, "TypeArguments.mmt");
@@ -290,7 +290,7 @@ TEST_CASE("Formatter separates declarations by one blank line and keeps the auth
 {
 	const std::string source_code =
 		"module Main\n"
-		"import { \"./A.mmt\" }\n"
+		"import { A }\n"
 		"def a = 1;\n"
 		"// about b\n"
 		"def b = 2;\n"
@@ -304,7 +304,7 @@ TEST_CASE("Formatter separates declarations by one blank line and keeps the auth
 
 	const std::string expected =
 		"module Main\n"
-		"import { \"./A.mmt\" }\n"
+		"import { A }\n"
 		"\n"
 		"def a = 1;\n"
 		"\n"

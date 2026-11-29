@@ -4,7 +4,7 @@ module BareNameAboveItsDefinitionIsLocal
 // definition used to bind TextUtil's, so the call failed on the wrong arity or
 // the program ran the import.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/TextUtil.mmt" }
+import { IO, TextUtil }
 
 def Describe = fn(text: Text) -> Text => Trim(text, "-") ++ " " ++ (Length(text) as Text);
 

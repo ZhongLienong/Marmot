@@ -76,7 +76,7 @@ A versioned unit described by `package.marmot` that can supply modules and nativ
 libraries to a project.
 
 **Build plan**:
-The JSON input that gives `marmotc` the resolved import search paths, native
+The JSON input that gives `marmotc` the resolved module locations, native
 library metadata, and optionally an entry source.
 
 ## Compiler and VM

@@ -72,13 +72,13 @@ Every `.mmt` source file must begin with an explicit `module` declaration. Short
 
 ### Hello World
 This example assumes the file is one directory below the repository root.
-In an installed project, use `import { <IO> }`.
+In an installed project, use `import { IO }`.
 
 ```marmot-test name=readme/hello_world path=.doc_examples/readme_hello_world.mmt
 module Main
 
-// Path import (relative or absolute)
-import { "../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+// Import the IO module
+import { IO }
 
 IO::PrintLine("Hello, Marmot!");
 ```
@@ -115,7 +115,7 @@ def apply = fn<T, R>(f: fn(T) -> R, value: T) -> R => f(value);
 
 ### Control Flow
 ```marmot-test name=readme/control_flow path=.doc_examples/readme_control_flow.mmt module=ReadmeControlFlow
-import { "../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def x = 3;
 
@@ -246,7 +246,7 @@ def NextValue = fn<Iter>(iter: Iter) -> Option<(Iterable::Item<Iter>, Iter)>
 
 ### Deriving
 ```marmot-test name=readme/deriving path=.doc_examples/readme_deriving.mmt module=ReadmeDeriving
-import { "../projects/marmotstdlib/MarmotPrelude/Equatable.mmt", "../projects/marmotstdlib/MarmotPrelude/Hashable.mmt" }
+import { Equatable, Hashable }
 
 type Point = {
     x: Int,
@@ -273,10 +273,7 @@ def internal = fn() -> Int => 100;  // Not exported
 
 ```marmot
 module Main
-import { "./MyModule.mmt" }
-
-// Or search in MARMOT_PATH (semicolon-separated on Windows, colon-separated on Unix)
-// import { <MyModule> }
+import { MyModule }
 
 def result = MyModule::add(5, 3);
 ```
@@ -300,7 +297,8 @@ search path in its [build plan](docs/plan-file.md) and passes native library
 paths to the VM. The module's `public export` and `private export` blocks
 control which symbols callers can use.
 
-Without a build plan, `marmotc` resolves `<Name>` imports through `MARMOT_PATH`.
+Without a build plan, `marmotc` searches the entry file's directory and then
+`MARMOT_PATH` for named imports.
 When you run the artifact directly, `marmotvm` looks for libraries using
 `--library`, `--library-path`, `MARMOT_LIBRARY_PATH`, and the directory of the
 module that declared them.
@@ -312,7 +310,7 @@ marmot run
 ```
 
 ```marmot
-import { <PackageName> }
+import { PackageName }
 
 def result = PackageName::NativeFunction(arg1, arg2);
 ```
@@ -442,12 +440,12 @@ def updated_text = text ++ suffix;
 
 `projects/marmotstdlib/MarmotPrelude/` contains the standard-library layer that ships with the repo. The main module groups are:
 
-- **Core ADTs** - `Prelude/Option.mmt`, `Prelude/Result.mmt`, `Prelude/List.mmt`
-- **Collections** - `Collections/Map.mmt`, `Collections/Set.mmt`
+- **Core ADTs** - `Option.mmt`, `Result.mmt`, `List.mmt`
+- **Collections** - `Map.mmt`, `Set.mmt`
 - **Effects** - `IO.mmt`, `System.mmt`, `DateTime.mmt`
 - **Built-in helpers** - `TextUtil.mmt`, `ArrayUtil.mmt`, `Path.mmt`, `Math.mmt`
 - **Shared state** - native `Ref<T>` with `ref`, `*` and `:=`
-- **Helper / typeclass modules** - `Concatenable`, `Convertible`, `Countable`, `Equatable`, `Hashable`, `Iterable`, `Orderable`, `Prelude/Panic`
+- **Helper / typeclass modules** - `Concatenable`, `Convertible`, `Countable`, `Equatable`, `Hashable`, `Iterable`, `Orderable`, `Panic`
 
 The public IO and system surface now prefers typed wrappers over sentinel values. Common entry points include:
 
@@ -457,7 +455,7 @@ The public IO and system surface now prefers typed wrappers over sentinel values
 - `TextUtil::Length`, `TextUtil::Split`, `TextUtil::Replace`, `TextUtil::Trim`, and `TextUtil::Reverse`
 - `ArrayUtil::WithAppended`, `ArrayUtil::Slice`, and `ArrayUtil::Reverse` (arrays are immutable; these return new arrays)
 
-`Prelude/Result.mmt` uses `Result::Ok` and `Result::Err`. The older `Result::OK` and `Result::Error` spellings are removed from the public prelude API.
+`Result.mmt` uses `Result::Ok` and `Result::Err`. The older `Result::OK` and `Result::Error` spellings are removed from the public prelude API.
 
 See [Prelude](docs/prelude.md) for module-by-module notes and examples covering the typed `IO`, `System`, `DateTime`, `TextUtil`, `ArrayUtil`, and helper/typeclass modules.
 

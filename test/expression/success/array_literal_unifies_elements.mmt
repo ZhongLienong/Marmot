@@ -2,7 +2,7 @@ module ArrayLiteralUnifiesElements
 // The elements of an array literal share one type, which each may tell more
 // of. `[[], [1]]` was rejected because Array<Undecided> is not Array<Int>.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def nested = [[], [1], [2, 3]];
 

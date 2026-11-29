@@ -139,7 +139,7 @@ REQUIRE(MarmotTest::CollectTokenNames(lex_result->m_tokens) == std::vector<Token
 ```cpp
 const MarmotTest::TempProject project
 ({
-	MarmotTest::TempProjectFile("Main.mmt", "module Main\nimport { \"./Lib.mmt\" }\ndef main = fn() -> Int => 0;\n"),
+	MarmotTest::TempProjectFile("Main.mmt", "module Main\nimport { Lib }\ndef main = fn() -> Int => 0;\n"),
 	MarmotTest::TempProjectFile("Lib.mmt", "module Lib\ndef value = 1;\n")
 });
 ```

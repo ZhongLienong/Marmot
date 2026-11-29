@@ -7,7 +7,7 @@ with `marmot-test`. Example:
 
 ```marmot-test name=readme/hello_world path=.doc_examples/readme/hello_world.mmt
 module Main
-import { "../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 IO::PrintLine("Hello, Marmot!");
 ```
 

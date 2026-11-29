@@ -1,5 +1,5 @@
 module SafepointOnCalls
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 // Each loop below keeps a few bytes live and makes over a gigabyte of garbage,
 // more than the allocator's whole region. Neither reaches a JUMP_BACK: the

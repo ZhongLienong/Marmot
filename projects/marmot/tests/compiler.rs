@@ -76,11 +76,11 @@ fn greeter_project(name: &str) -> Project {
     let project = Project::new(name);
     project.write(
         "project.marmot",
-        "# The greeting app.\n[project]\nname = \"Greet\"\nentry = \"src/Main.mmt\"\nmarmot_path = [\"registry\"]\n\n[dependencies]\nGreeter = \"^1.0.0\"\n",
+        "# The greeting app.\n[project]\nname = \"Greet\"\nentry = \"src/Main.mmt\"\nmarmot_path = [\"registry\"]\nregistries = []\n\n[dependencies]\nGreeter = \"^1.0.0\"\n",
     );
     project.write(
         "src/Main.mmt",
-        "module Main\n\nimport\n{\n    <IO>,\n    <Greeter>,\n}\n\nIO::PrintLine(Greeter::Hello(\"plan\"));\n",
+        "module Main\n\nimport\n{\n    IO,\n    Greeter,\n}\n\nIO::PrintLine(Greeter::Hello(\"plan\"));\n",
     );
     project.write(
         "registry/Greeter/package.marmot",
@@ -88,7 +88,7 @@ fn greeter_project(name: &str) -> Project {
     );
     project.write(
         "registry/Greeter/Greeter.mmt",
-        "module Greeter\npublic export { Hello }\n\nimport { <Punctuation> }\n\ndef Hello = fn(name: Text) -> Text => \"hello, \" ++ name ++ Punctuation::Mark();\n",
+        "module Greeter\npublic export { Hello }\n\nimport { Punctuation }\n\ndef Hello = fn(name: Text) -> Text => \"hello, \" ++ name ++ Punctuation::Mark();\n",
     );
     project.write(
         "registry/Greeter/docs/notes.txt",
@@ -412,7 +412,7 @@ fn run_check_build_and_the_plan_handoff() {
     // Without the plan, the compiler knows nothing of the project's packages.
     let bare = marmotc(&compiler, &project.0, &["check", "src/Main.mmt"]);
     assert!(!bare.status.success());
-    assert!(text(&bare.stderr).contains("Could not resolve import: <Greeter>"));
+    assert!(text(&bare.stderr).contains("Could not resolve import: Greeter"));
 
     let checked = marmot(
         &compiler,
@@ -442,7 +442,7 @@ fn an_installed_tool_uses_its_siblings_and_installed_prelude() {
         "install/MarmotPrelude/Installed.mmt",
         "module Installed\npublic export { Value }\ndef Value = 42;\n",
     );
-    project.write("Main.mmt", "module Main\nimport { <Installed> }\nforeign \"MARMOT_FFI_Print\" Print : fn(Text) -> Unit from \"marmotstdlib\";\nPrint(Installed::Value as Text);\n");
+    project.write("Main.mmt", "module Main\nimport { Installed }\nforeign \"MARMOT_FFI_Print\" Print : fn(Text) -> Unit from \"marmotstdlib\";\nPrint(Installed::Value as Text);\n");
     let invoke = |command| {
         Command::new(&tool)
             .args([command, "Main.mmt"])
@@ -458,7 +458,7 @@ fn an_installed_tool_uses_its_siblings_and_installed_prelude() {
     let plan: serde_json::Value = serde_json::from_slice(&succeeded(&planned).stdout).unwrap();
     assert_eq!(
         plan["search_paths"],
-        serde_json::json!([project.path("install").join("MarmotPrelude")])
+        serde_json::json!([project.0, project.path("install").join("MarmotPrelude")])
     );
     assert_eq!(text(&succeeded(&invoke("run")).stdout), "42");
 }
@@ -512,7 +512,7 @@ fn the_project_source_directory_wins_over_marmot_path() {
     );
     project.write(
         "App/src/Main.mmt",
-        "module Main\nimport { <Support> }\ndef main = fn() -> Int => Support::Value();\n",
+        "module Main\nimport { Support }\ndef main = fn() -> Int => Support::Value();\n",
     );
 
     let report = check_json(
@@ -539,6 +539,35 @@ fn the_project_source_directory_wins_over_marmot_path() {
 }
 
 #[test]
+fn named_project_and_package_roots_resolve_their_declared_modules() {
+    let Some(compiler) = compiler() else { return };
+    let project = Project::new("module-namespaces");
+    project.write(
+        "project.marmot",
+        "[project]\nentry = \"src/Main.mmt\"\nmodule_namespace = \"App\"\nmarmot_path = [\"registry\"]\nregistries = []\n\n[dependencies]\nGreeter = \"^1.0.0\"\n",
+    );
+    project.write(
+        "src/Main.mmt",
+        "module App.Main\nimport { App.Helpers, Greeter.Message, IO }\nIO::PrintLine(App.Helpers::Prefix ++ Greeter.Message::Greeting);\n",
+    );
+    project.write(
+        "src/Helpers.mmt",
+        "module App.Helpers\npublic export { Prefix }\ndef Prefix = \"Hello, \";\n",
+    );
+    project.write(
+        "registry/Greeter/package.marmot",
+        "[package]\nname = \"Greeter\"\nversion = \"1.0.0\"\nmodule_namespace = \"Greeter\"\n",
+    );
+    project.write(
+        "registry/Greeter/Message.mmt",
+        "module Greeter.Message\npublic export { Greeting }\ndef Greeting = \"Marmot!\";\n",
+    );
+    let output = marmot(&compiler, &project.0, &["run"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(text(&output.stdout), "Hello, Marmot!\n");
+}
+
+#[test]
 fn a_package_manifest_with_a_project_table_is_a_project() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("fallback");
@@ -553,7 +582,7 @@ fn a_package_manifest_with_a_project_table_is_a_project() {
     );
     project.write(
         "Lib/libsrc/Main.mmt",
-        "module Main\nimport { <Support> }\ndef main = fn() -> Int => Support::Value();\n",
+        "module Main\nimport { Support }\ndef main = fn() -> Int => Support::Value();\n",
     );
 
     let report = check_json(
@@ -583,7 +612,7 @@ fn init_scaffolds_projects_and_packages() {
     );
     assert_eq!(
         project.read("CliProject/src/Main.mmt"),
-        "module Main\n\nimport { <IO> }\n\nIO::PrintLine(\"Hello from CliProject\");\n"
+        "module Main\n\nimport { IO }\n\nIO::PrintLine(\"Hello from CliProject\");\n"
     );
     assert!(
         project.path("CliProject/packages").is_dir() && project.path("CliProject/test").is_dir()
@@ -634,7 +663,7 @@ fn test_runs_the_projects_tests_with_its_packages() {
     );
     project.write(
         "checks/greets.mmt",
-        "module Greets\nimport { <Greeter> }\ndef main = fn() -> Int => 0;\ndef greeting = Greeter::Hello(\"test\");\n",
+        "module Greets\nimport { Greeter }\ndef main = fn() -> Int => 0;\ndef greeting = Greeter::Hello(\"test\");\n",
     );
     project.write(
         "checks/hangs.mmt",
@@ -738,7 +767,7 @@ fn run_in_json_reports_the_builds_warnings_and_the_runs_errors() {
     let project = Project::new("run-json");
     project.write(
         "Main.mmt",
-        "module Main\nimport { <IO> }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"before\");\ndef xs = [1];\nIO::PrintLine((xs[3]) as Text);\n",
+        "module Main\nimport { IO }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"before\");\ndef xs = [1];\nIO::PrintLine((xs[3]) as Text);\n",
     );
 
     let ran = marmot(
@@ -792,7 +821,7 @@ fn run_hands_the_vm_a_packages_native_library() {
     );
     project.write(
         "src/Main.mmt",
-        "module Main\nimport { <IO>, <Native> }\nIO::PrintLine((Native::Answer()) as Text);\n",
+        "module Main\nimport { IO, Native }\nIO::PrintLine((Native::Answer()) as Text);\n",
     );
     // A prebuilt library under a name no search would find: only the tool's
     // --library can hand it over.
@@ -818,7 +847,7 @@ fn run_hands_the_vm_a_packages_native_library() {
 fn test_checks_exit_status_and_snapshots_outside_a_project() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("test-snapshots");
-    let hello = "module Hello\nimport { <IO> }\nIO::PrintLine(\"hello\");\n";
+    let hello = "module Hello\nimport { IO }\nIO::PrintLine(\"hello\");\n";
     project.write("test/hello.mmt", hello);
     project.write("test/hello.expected", "hello\n");
     project.write("test/wrong.mmt", hello);
@@ -886,7 +915,7 @@ fn test_forwards_cooperative_scheduling_to_the_vm() {
     project.write(
         "test/failure/deadlock.mmt",
         r#"module Deadlock
-import { <Concurrency> }
+import { Concurrency }
 def channel: Channel<Int> = Concurrency::MakeChannel(1);
 Concurrency::Receive(channel);
 "#,
@@ -937,7 +966,7 @@ fn run_builds_again_only_when_an_input_changed() {
     // A changed entry is a changed input.
     project.write(
         "src/Main.mmt",
-        "module Main\n\nimport\n{\n    <IO>,\n    <Greeter>,\n}\n\nIO::PrintLine(Greeter::Hello(\"edited\"));\n",
+        "module Main\n\nimport\n{\n    IO,\n    Greeter,\n}\n\nIO::PrintLine(Greeter::Hello(\"edited\"));\n",
     );
     let edited = marmot(&compiler, &project.0, &["run"]);
     assert_eq!(text(&succeeded(&edited).stdout), "hello, edited!\n");
@@ -947,7 +976,7 @@ fn run_builds_again_only_when_an_input_changed() {
     // So is a changed module in an installed package, which the entry imports.
     project.write(
         "packages/Greeter-1.2.0/Greeter.mmt",
-        "module Greeter\npublic export { Hello }\n\nimport { <Punctuation> }\n\ndef Hello = fn(name: Text) -> Text => \"HELLO, \" ++ name ++ Punctuation::Mark();\n",
+        "module Greeter\npublic export { Hello }\n\nimport { Punctuation }\n\ndef Hello = fn(name: Text) -> Text => \"HELLO, \" ++ name ++ Punctuation::Mark();\n",
     );
     let package_edited = marmot(&compiler, &project.0, &["run"]);
     assert_eq!(text(&succeeded(&package_edited).stdout), "HELLO, edited!\n");
@@ -960,7 +989,7 @@ fn a_skipped_build_still_reports_its_warnings() {
     let project = Project::new("run-cache-warnings");
     project.write(
         "Main.mmt",
-        "module Main\nimport { <IO> }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"hi\");\n",
+        "module Main\nimport { IO }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"hi\");\n",
     );
     // Outside a project the program is temporary, so build into a project here.
     project.write("project.marmot", "[project]\nentry = \"Main.mmt\"\n");
@@ -1007,7 +1036,7 @@ fn compiler_job_limits_and_timings_reach_build_check_and_cached_run() {
     project.write("project.marmot", "[project]\nentry = \"Main.mmt\"\n");
     project.write(
         "Main.mmt",
-        "module Main\nimport { <IO> }\nIO::PrintLine(\"hi\");\n",
+        "module Main\nimport { IO }\nIO::PrintLine(\"hi\");\n",
     );
     succeeded(&marmot(&compiler, &project.0, &["run"]));
     for command in ["build", "check", "run"] {
@@ -1027,7 +1056,7 @@ fn compiler_job_limits_and_timings_reach_build_check_and_cached_run() {
 
     project.write(
         "test/hello.mmt",
-        "module Hello\nimport { <IO> }\nIO::PrintLine(\"hi\");\n",
+        "module Hello\nimport { IO }\nIO::PrintLine(\"hi\");\n",
     );
     project.write("test/hello.expected", "hi\n");
     for jobs in ["1", "4"] {

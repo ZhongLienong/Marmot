@@ -2,7 +2,7 @@ module spawn_generic_def_lambda
 // A generic function spawned as a value is its specialization for the
 // argument it is spawned with.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt", "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { Concurrency, Result, IO }
 
 def Identity = fn<T>(value: T) -> T => value;
 

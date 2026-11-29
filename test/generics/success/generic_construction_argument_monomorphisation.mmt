@@ -7,7 +7,7 @@ module GenericConstructionArgumentMonomorphisation
 // pinning that gap. The forwarder lives in ../generic_construction_argument_monomorphisation_lib.mmt
 // so the call crosses a module boundary.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../generic_construction_argument_monomorphisation_lib.mmt", }
+import { IO, GenericConstructionArgumentMonomorphisationLib, }
 
 type Slot<K, V> = Empty | Occupied(K, V);
 

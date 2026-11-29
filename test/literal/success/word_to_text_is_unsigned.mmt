@@ -2,7 +2,7 @@ module WordToTextIsUnsigned
 // Regression: `Word as Text` lowered to WORD_TO_INT + INT_TO_TEXT, so any Word
 // above 2^63 - 1 printed as a negative number.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def max: Word = 0xFFFFFFFFFFFFFFFF;
 

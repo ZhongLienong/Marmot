@@ -20,7 +20,7 @@ do not promise backward compatibility.
 | Feature | Status | Primary Coverage | Notes |
 |---------|--------|------------------|-------|
 | Primitive values: `Int`, `Float`, `Byte`, `Word`, `Bool`, `Text`, `Unit` | Stable | `test/literal/`, `test/ffi/`, `projects/marmotvm/tests/runtime/` | `Text` is UTF-8 and remains the only built-in string type. |
-| Bottom type: `Never` | Stable | `test/prelude/`, `test/hashmap/` | Mostly exercised through `Prelude/Panic` and bottom-type unification rather than a dedicated `Never` fixture. |
+| Bottom type: `Never` | Stable | `test/prelude/`, `test/hashmap/` | Mostly exercised through `Panic` and bottom-type unification rather than a dedicated `Never` fixture. |
 | Arrays and tuples | Stable | `test/literal/`, `test/expression/`, `projects/marmotc/tests/parser/`, `projects/marmotvm/tests/runtime/` | Tuple literals and tuple destructuring both have dedicated regression coverage, with parser/runtime unit tests still covering AST and VM details. |
 | References: `Ref<T>` | Stable | `test/cell/`, `test/concurrency/`, `test/optimizer/` | Built into the language; no import is needed. Aliases and closures share a reference within a worker; crossing to another worker copies it. Bindings remain immutable. |
 | Structs and unions | Stable | `test/struct/`, `test/union/`, `test/match/` | Product and sum types both compile through the normal end-to-end path. |
@@ -76,7 +76,7 @@ do not promise backward compatibility.
 
 | Feature | Status | Primary Coverage | Notes |
 |---------|--------|------------------|-------|
-| Modules, path imports, system imports, `use`, exports, privacy, and qualified access | Stable | `test/module/`, `projects/marmotc/tests/module/`, `projects/marmotc/tests/parser/` | `module` must be first; import/use/export blocks can appear later and be scattered. |
+| Modules, named imports, `use`, exports, privacy, and qualified access | Stable | `test/module/`, `projects/marmotc/tests/module/`, `projects/marmotc/tests/parser/` | The module declaration comes first. Import, use, and export blocks can appear later. |
 | Module diagnostics: circular imports, unresolved imports, missing exports, duplicate modules | Stable | `test/module/`, `projects/marmotc/tests/module/`, `projects/marmotc/tests/compiler/` | The compiler emits specific error codes for these cases. |
 | `foreign` declarations and VM intrinsics (`CALL_INTRINSIC`) | Stable | `test/ffi/`, `test/prelude/` | Intrinsics use the `Intrinsics.def` table and operate on VM values. |
 | Dynamic package FFI (`CALL_FOREIGN`) | Experimental | `test/integration/NativeLibraryTests.cpp`, `format/mmc/fixtures/native.mmc` | Each argument's and the result's marshalling kind comes from the `foreign` declaration's types (`Text` as a C string, `Array<T>` as an array view, an `Array<Text>` result as C strings); see [FFI ABI](ffi-abi.md). A native function takes at most four arguments. |
@@ -93,8 +93,8 @@ do not promise backward compatibility.
 | Prelude ADTs: `Option`, `Result`, `List` | Stable | `test/prelude/`, `test/match/` | These are the core public prelude data types. |
 | Typed `IO`, `System`, and `DateTime` wrappers | Stable | `test/prelude/` | The public surface prefers `Option` and `Result` wrappers over sentinel values. |
 | `TextUtil`, `ArrayUtil`, `Path`, and `Math` helpers | Stable | `test/prelude/`, `test/ffi/` | Text and array helpers use VM intrinsics. Native system and math functions use `marmotstdlib`. |
-| `Collections/Map` and `Collections/Set` | Stable | `test/hashmap/`, `test/hashset/` | Persistent: `With` and `Without` return a new collection. Keys rely on `Hashable` and `Equatable`. |
-| Helper/typeclass modules: `Concatenable`, `Convertible`, `Countable`, `Equatable`, `Hashable`, `Iterable`, `Orderable`, `Prelude/Panic` | Stable | `test/prelude/`, `test/typeclass/`, `test/hashmap/`, `test/hashset/` | Some modules mostly define reusable class surfaces and expect user code to supply instances. |
+| `Map` and `Set` | Stable | `test/hashmap/`, `test/hashset/` | Persistent: `With` and `Without` return a new collection. Keys rely on `Hashable` and `Equatable`. |
+| Helper/typeclass modules: `Concatenable`, `Convertible`, `Countable`, `Equatable`, `Hashable`, `Iterable`, `Orderable`, `Panic` | Stable | `test/prelude/`, `test/typeclass/`, `test/hashmap/`, `test/hashset/` | Some modules mostly define reusable class surfaces and expect user code to supply instances. |
 
 ## Concurrency
 

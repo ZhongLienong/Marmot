@@ -4,7 +4,7 @@ module ForeignNamedBeforeDeclaration
 // by name it would marshal an array for a native library, and the builtin
 // would stop with "Built-in FFI expected Array".
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def Middle = fn(values: Array<Int>) -> Array<Int> => Cut(values, 1, #values - 1);
 

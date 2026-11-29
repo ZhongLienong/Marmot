@@ -1,5 +1,5 @@
 module StrConcat
-import { "../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../projects/marmotstdlib/MarmotPrelude/DateTime.mmt", "../projects/marmotstdlib/MarmotPrelude/TextUtil.mmt" }
+import { IO, DateTime, TextUtil }
 
 // v2 port: `test_string = test_string ++ "a"` in a loop is now a tail-recursive
 // walk carrying the text. Each step writes the "a" after the accumulated text in

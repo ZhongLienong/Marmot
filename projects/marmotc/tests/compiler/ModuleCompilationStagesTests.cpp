@@ -18,7 +18,7 @@ def Work = fn() -> Int => {
 Work();
 )"),
 		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
-import { "Dependency.mmt" }
+import { Dependency }
 def wrong: Bool = Dependency::Value;
 )")
 	});
@@ -26,7 +26,7 @@ def wrong: Bool = Dependency::Value;
 	for (size_t jobs : { 1u, 2u, 4u })
 	{
 		CAPTURE(jobs);
-		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithJobs(jobs));
+		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs));
 		REQUIRE_FALSE(compiled.HasValue());
 		const MarmotResult::CompilerReport& report = compiled.Error().m_report;
 		INFO(report.Rendered());
@@ -55,14 +55,14 @@ def Work = fn() -> Int => {
 };
 )"),
 		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
-import { "Dependency.mmt" }
+import { Dependency }
 def wrong: Bool = 1;
 )")
 	});
 	for (size_t jobs : { 1u, 4u })
 	{
 		CAPTURE(jobs);
-		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithJobs(jobs));
+		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs));
 		REQUIRE_FALSE(compiled.HasValue());
 		const MarmotResult::CompilerReport& report = compiled.Error().m_report;
 		INFO(report.Rendered());

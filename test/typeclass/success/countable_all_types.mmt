@@ -2,7 +2,7 @@ module CountableAllTypes
 // `#` must resolve through Countable for every type. Array keeps a
 // dedicated opcode; the other four go through their prelude instances.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Collections/Map.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Collections/Set.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Prelude/List.mmt", }
+import { IO, Map, Set, List, }
 
 def array: Array<Int> = [10, 20, 30];
 

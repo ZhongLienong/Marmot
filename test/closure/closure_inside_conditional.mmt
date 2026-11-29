@@ -1,5 +1,5 @@
 module ClosureInsideConditional
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 // Was: a function local reassigned inside an if-branch. The branch now yields
 // the closure instead, which is what the test was really checking -- that a

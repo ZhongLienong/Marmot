@@ -2,5 +2,6 @@ Compilation failed :(
 Module Error at test/module/failure/import_nonexistent_file.mmt:4
   |
 4 | import { "nonexistent_module.mmt" }
-  |          ^^^^^^^^^^^^^^^^^^^^^^^^ Could not resolve import: nonexistent_module.mmt
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^ Expected a module name.
   |
+  | Use 'import { IO }' to import a module by name.

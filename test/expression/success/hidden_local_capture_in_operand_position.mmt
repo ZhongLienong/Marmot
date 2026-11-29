@@ -7,7 +7,7 @@ module HiddenLocalCaptureInOperandPosition
 // rejected the program. MarmotIR captures values, not frame slots, so there is
 // nothing to shift.
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def ShowF = fn(label: Text, f: fn() -> Int) -> Unit => IO::PrintLine(label ++ " " ++ (f() as Text));
 

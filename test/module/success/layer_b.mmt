@@ -2,6 +2,6 @@
 module LayerB
 public export { transform }
 
-import { "layer_c.mmt" }
+import { LayerC }
 
 def transform = fn(x: Int) -> Int => LayerC::calculate(x);

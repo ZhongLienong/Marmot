@@ -34,8 +34,15 @@ private:
 
 	struct SourceImport
 	{
-		std::string m_specifier;
+		ModuleName m_name;
 		Token m_token;
+	};
+
+	struct ImportSite
+	{
+		const ModuleName& m_name;
+		const Token& m_token;
+		const BuildGraph::BuildNode& m_importer;
 	};
 
 	TokenStream m_tokens;
@@ -44,8 +51,9 @@ private:
 
 	ModuleManager(TokenStream tokens, std::string_view file_name, std::vector<std::string> source_lines);
 
-	MarmotResult::Result<ModuleManager> LoadImportedModule(const std::string& file_path, const CompilationInputs& inputs, int import_line) const;
-	MarmotResult::VoidResult DiscoverModule(DiscoveryState& discovery);
+	MarmotResult::Result<ModuleManager> LoadImportedModule(const std::filesystem::path& file_path, const CompilationInputs& inputs, int import_line) const;
+	MarmotResult::VoidResult DiscoverModule(DiscoveryState& discovery, const ImportSite* import_site = nullptr);
+	static MarmotResult::VoidResult CheckImportedName(const ImportSite& site, const ModuleDeclaration& declaration);
 
 	std::vector<StatementSpan> ScanModuleStatements(const TokenStream& tokens);
 

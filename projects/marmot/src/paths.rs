@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 /// MARMOT_PATH, after -- for a debug tool running in its Marmot project --
-/// that checkout's prelude, so `<IO>` means the prelude
+/// that checkout's prelude, so `import { IO }` uses the prelude
 /// being worked on rather than whichever one is installed.
 pub fn marmot_path() -> Vec<PathBuf> {
     let checkout_prelude = checkout_root()

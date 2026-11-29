@@ -1,6 +1,6 @@
 module TestConstraintTwoTypeParams
 // Test: Generic function with two type parameters
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Convertible.mmt" }
+import { IO, Convertible }
 
 // Generic function with two constrained type parameters
 def ProcessTwo = fn<T1, T2>(a: T1, b: T2) -> Text where Convertible<T1, Text>, Convertible<T2, Text> =>

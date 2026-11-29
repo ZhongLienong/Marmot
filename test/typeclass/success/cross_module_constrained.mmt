@@ -1,5 +1,5 @@
 module CrossModuleConstrained
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "cross_module_constrained_lib.mmt" }
+import { IO, CrossModuleConstrainedLib }
 
 def boxed_int = CrossModuleConstrainedLib::MakeBoxedInt(7);
 

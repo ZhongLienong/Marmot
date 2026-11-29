@@ -1,5 +1,5 @@
 module DynamicCreationCaptureValue
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 def makeCapture = fn(val: Int) -> fn() -> Int => fn() -> Int => val;
 

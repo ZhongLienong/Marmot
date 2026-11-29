@@ -46,7 +46,7 @@ namespace
 	MarmotExecutable Compile(const MarmotTest::TempProject& project, std::string_view file, CompilationInputs inputs = CompilationInputs())
 	{
 
-		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path(std::string(file)), std::move(inputs));
+		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path(std::string(file)), std::move(inputs).WithSearchPaths({ MARMOT_PRELUDE_DIR }));
 		REQUIRE(compiled.HasValue());
 		return std::move(compiled).Value().TakeExecutable();
 	}
@@ -62,11 +62,10 @@ namespace
 	// A program that runs Answer() on a worker and prints what the join gave back.
 	std::string WorkerProgram(std::string_view library)
 	{
-	const std::filesystem::path prelude = std::filesystem::path(MARMOT_REPO_ROOT) / "projects" / "marmotstdlib" / "MarmotPrelude";
 		return std::format
 		(
 			"module Main\n"
-			"import {{ \"{}\", \"{}\", \"{}\" }}\n"
+			"import {{ IO, Concurrency, Result }}\n"
 			"use Result.{{Result}}\n"
 			"use Concurrency.{{WorkerError}}\n"
 			"foreign \"marmot_test_answer\" Answer : fn() -> Int from \"{}\";\n"
@@ -78,9 +77,6 @@ namespace
 			"    match error with\n"
 			"    case WorkerError::Cancelled() => IO::PrintLine(\"cancelled\")\n"
 			"    case WorkerError::Failed(message) => IO::PrintLine(message);\n",
-			std::filesystem::weakly_canonical(prelude / "IO.mmt").generic_string(),
-			std::filesystem::weakly_canonical(prelude / "Concurrency.mmt").generic_string(),
-			std::filesystem::weakly_canonical(prelude / "Prelude" / "Result.mmt").generic_string(),
 			library
 		);
 	}
@@ -242,16 +238,13 @@ TEST_CASE("Loading a native library requires its result deallocator", "[ffi][nat
 
 TEST_CASE("Pure prelude collections run without the reference native library", "[ffi][native]")
 {
-	const std::filesystem::path prelude = std::filesystem::path(MARMOT_REPO_ROOT) / "projects/marmotstdlib/MarmotPrelude";
-	const std::string source = std::format(
+	const std::string source =
 		"module Main\n"
-		"import {{ \"{}\", \"{}\" }}\n"
+		"import { Map, Hashable }\n"
 		"foreign \"MARMOT_FFI_Exit\" Exit: fn(Int) -> Never;\n"
 		"def empty: Map::Map<Text, Int> = Map::Empty();\n"
 		"def map = Map::With(empty, \"key\", 42);\n"
-		"if Map::GetOr(map, \"key\", 0) == 42 then () else Exit(1);\n",
-		(prelude / "Collections/Map.mmt").generic_string(),
-		(prelude / "Hashable.mmt").generic_string());
+		"if Map::GetOr(map, \"key\", 0) == 42 then () else Exit(1);\n";
 	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main.mmt", source) });
 	const MarmotExecutable executable = Compile(project, "Main.mmt");
 	CHECK(executable.GetNativeLibraries().empty());

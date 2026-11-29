@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -37,7 +38,7 @@ def synthetic(root: Path, count: int) -> list[Path]:
             dependency = f"M{index - 1:03d}" if shape == "chain" and index else None
             text = f"module {name}\npublic export {{ Value }}\n"
             if dependency:
-                text += f'import {{ "{dependency}.mmt" }}\n'
+                text += f'import {{ {dependency} }}\n'
             text += "def F0 = fn(value: Int) -> Int => value + 1;\n"
             for function in range(1, 32):
                 text += f"def F{function} = fn(value: Int) -> Int => F{function - 1}(value) + 1;\n"
@@ -45,7 +46,7 @@ def synthetic(root: Path, count: int) -> list[Path]:
             text += f"def Value = fn(value: Int) -> Int => F31({argument});\n"
             (directory / f"{name}.mmt").write_text(text, encoding="utf-8", newline="\n")
         imports = list(range(count)) if shape == "wide" else [count - 1]
-        text = 'module Main\nimport { ' + ", ".join(f'"M{i:03d}.mmt"' for i in imports) + " }\n"
+        text = 'module Main\nimport { ' + ", ".join(f"M{i:03d}" for i in imports) + " }\n"
         text += "def result = " + " + ".join(f"M{i:03d}::Value(0)" for i in imports) + ";\n"
         entry = directory / "Main.mmt"
         entry.write_text(text, encoding="utf-8", newline="\n")
@@ -60,7 +61,11 @@ def sample(exe: Path, source: Path, artifact: Path, jobs: int | None, baseline: 
         if jobs is not None:
             command += ["--jobs", str(jobs)]
     started = time.perf_counter()
-    completed = subprocess.run(command, cwd=ROOT, env=checkout_environment(), capture_output=True,
+    environment = checkout_environment()
+    environment["MARMOT_PATH"] = os.pathsep.join((
+        str(source.parent), environment["MARMOT_PATH"], str(ROOT / "benchmarks/support"),
+    ))
+    completed = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True,
                                text=True, encoding="utf-8", errors="replace", timeout=600)
     elapsed = (time.perf_counter() - started) * 1000
     if completed.returncode:

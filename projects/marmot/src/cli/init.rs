@@ -113,7 +113,7 @@ fn project(target: Option<&Path>, name: Option<&str>) -> Result<PathBuf, String>
     write(
         &main_path,
         &format!(
-            "module Main\n\nimport {{ <IO> }}\n\nIO::PrintLine(\"Hello from {}\");\n",
+            "module Main\n\nimport {{ IO }}\n\nIO::PrintLine(\"Hello from {}\");\n",
             escape_toml(&name)
         ),
     )?;

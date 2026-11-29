@@ -1,5 +1,5 @@
 module RecursiveClosure
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 def makeRecursive = fn(n: Int) -> fn(Int) -> Int => if n == 0
 then fn(x: Int) -> Int => 1

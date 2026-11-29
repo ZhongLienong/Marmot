@@ -1,11 +1,11 @@
 module PipeIntoSpawn
-import { "../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt", "../../projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt" }
+import { Concurrency, Result }
 
 // Concurrency::Spawn takes the value to pass first, so a pipe fills it:
 // `x |> Concurrency::Spawn(F)` is `Concurrency::Spawn(x, F)`. A callee with several
 // parameters takes them as one tuple, which the spawn spreads across them.
 
-import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt", }
+import { IO, }
 
 def Compute = fn(a: Int, b: Int) -> Int =>
 {

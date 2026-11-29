@@ -1,4 +1,4 @@
 module ReexportPicked
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "./reexport_picked_lib.mmt" }
+import { IO, ReexportPickedLib }
 
 IO::PrintLine(ReexportPickedLib::Shared() as Text);

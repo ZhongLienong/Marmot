@@ -251,8 +251,8 @@ def check_invalid(tree: BuildTree, fixture: dict[str, object]) -> None:
 
 def check_public_union_order(tree: BuildTree) -> None:
     declarations = {
-        "Prelude/Option.mmt": "Option",
-        "Prelude/Result.mmt": "Result",
+        "Option.mmt": "Option",
+        "Result.mmt": "Result",
         "Concurrency.mmt": "WorkerError",
         "Orderable.mmt": "Ordering",
     }
@@ -280,15 +280,14 @@ def check_public_union_order(tree: BuildTree) -> None:
             write_text(path, source[:start] + " | ".join(reversed(variants)) + source[end:])
 
         plan = root / "plan.json"
-        write_text(plan, json.dumps({"version": 1, "search_paths": [], "native_libraries": [
+        write_text(plan, json.dumps({"version": 1, "search_paths": ["prelude"], "native_libraries": [
             {"name": "marmotstdlib", "thread_safe": True},
         ]}))
         for relative in fixtures:
             original = TEST_DIR / relative
             source = root / original.name
             artifact = source.with_suffix(".mmc")
-            write_text(source, original.read_text(encoding="utf-8").replace(
-                "../../../projects/marmotstdlib/MarmotPrelude/", "./prelude/"))
+            shutil.copyfile(original, source)
             compiled = run([str(tree.require_compiler()), "build", str(source), "--plan", str(plan),
                             "-o", str(artifact), "--quiet"])
             if compiled.returncode != 0:

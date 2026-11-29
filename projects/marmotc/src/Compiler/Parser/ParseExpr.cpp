@@ -944,7 +944,7 @@ bool Parser::ProbeRecordUpdate()
 	// case ... }` is a block whose 'with' sits at depth 0. Simulating this probe over the
 	// 352 .mmt files in test/, projects/marmotstdlib/MarmotPrelude/, benchmarks/, examples/ and the unit tests
 	// misclassifies 0 braces with the counter and 51 without it - most of
-	// projects/marmotstdlib/MarmotPrelude/Prelude/Result.mmt and Option.mmt among them.
+	// projects/marmotstdlib/MarmotPrelude/Result.mmt and Option.mmt among them.
 	int offset = 0;
 	int depth = 0;
 	int pending_match = 0;

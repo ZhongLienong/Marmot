@@ -46,12 +46,10 @@ UTF-8. Unknown and malformed escapes are lexer errors.
 
 ```
 program      = module item* ;
-module       = 'module' IDENTIFIER ('.' IDENTIFIER)* ;
+module       = 'module' moduleName ;
 item         = import | use | export | statement ;
 statement    = declaration | expression ';' ;
-import       = 'import' '{' importPath (',' importPath)* ','? '}' ;
-importPath   = TEXT | systemName ;         // "./path.mmt" or <Name>
-systemName   = '<' IDENTIFIER ('.' IDENTIFIER)* '>' ;
+import       = 'import' '{' moduleName (',' moduleName)* ','? '}' ;
 use          = 'use' moduleName '.' '{' IDENTIFIER (',' IDENTIFIER)* ','? '}' ;
 export       = ('public' | 'private') 'export' '{' IDENTIFIER (',' IDENTIFIER)* ','? '}' ;
 moduleName   = IDENTIFIER ('.' IDENTIFIER)* ;
@@ -62,9 +60,8 @@ a definition named `main` is an ordinary one.
 
 `import`, `use`, and export declarations appear only at module scope.
 
-Write `<Name>` to find a module on the search path. To import a
-file, put its path in quotes. After importing the module, refer to an exported
-name as `Module::name`. Use `use` to bring the bare name into scope.
+Write `import { Name }` to import the module declared as `module Name`. Refer to an
+exported name as `Name::symbol`. Use `use` to bring the bare name into scope.
 
 ## Declarations
 

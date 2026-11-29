@@ -140,7 +140,7 @@ fn diagnostics_for<'a>(reports: &'a [Value], uri: &str) -> &'a Value {
 fn lsp_checks_unsaved_imports_and_clears_versioned_utf16_diagnostics() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("lsp");
-    let main = "module Main\n\nimport { <Helper> }\n\ndef answer: Int = Helper::value;\n";
+    let main = "module Main\n\nimport { Helper }\n\ndef answer: Int = Helper::value;\n";
     let helper = "module Helper\npublic export { value }\n\ndef value = 1;\n";
     project.write("project.marmot", "[project]\nentry = \"src/Main.mmt\"\n");
     project.write("src/Main.mmt", main);
@@ -211,7 +211,7 @@ fn lsp_definitions_follow_unsaved_imports_and_local_bindings() {
     let project = Project::new("lsp-definitions");
     let main = concat!(
         "module Main\n",
-        "import { <Helper>, <Facade> }\n",
+        "import { Helper, Facade }\n",
         "use Helper.{value}\n",
         "def answer = (\"caf\u{e9} \u{1f600}\", Helper::value);\n",
         "def from_use = value;\n",
@@ -229,7 +229,7 @@ fn lsp_definitions_follow_unsaved_imports_and_local_bindings() {
     let helper = "module Helper\npublic export { value }\n\ndef value = 1;\n";
     let moved_helper =
         "module Helper\npublic export { value }\n\n\ndef _ = \"x\u{1f600}\"; def value = 2;\n";
-    let facade = "module Facade\npublic export { value }\nimport { <Helper> }\n";
+    let facade = "module Facade\npublic export { value }\nimport { Helper }\n";
     project.write("project.marmot", "[project]\nentry = \"src/Main.mmt\"\n");
     project.write("src/Main.mmt", main);
     project.write("src/Helper.mmt", helper);
@@ -292,7 +292,7 @@ fn lsp_hover_shows_checked_types_and_declaration_comments() {
     let project = Project::new("lsp-hover");
     let main = concat!(
         "module Main\n",
-        "import { <Helper>, <Facade> }\n",
+        "import { Helper, Facade }\n",
         "use Helper.{value}\n",
         "def result = (\"\u{1f600}\", Facade::value, Helper::Echo(value));\n",
         "def local_result = {\n",
@@ -318,7 +318,7 @@ fn lsp_hover_shows_checked_types_and_declaration_comments() {
         "// An implementation comment.\n",
         "def Echo = fn<Item>(input: Item) -> Item => input;\n",
     );
-    let facade = "module Facade\npublic export { value }\nimport { <Helper> }\n";
+    let facade = "module Facade\npublic export { value }\nimport { Helper }\n";
     project.write("project.marmot", "[project]\nentry = \"src/Main.mmt\"\n");
     project.write("src/Main.mmt", main);
     project.write("src/Helper.mmt", helper);

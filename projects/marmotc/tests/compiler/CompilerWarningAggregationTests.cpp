@@ -21,7 +21,7 @@ namespace
 
 	std::string RenderedFailure(const std::filesystem::path& main_file_path, size_t jobs)
 	{
-		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(main_file_path, MarmotDriver::EnvironmentCompilationInputs().WithJobs(jobs));
+		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(main_file_path, MarmotDriver::EnvironmentCompilationInputs(main_file_path).WithJobs(jobs));
 		REQUIRE_FALSE(compiled.HasValue());
 		return MarmotTest::StripAnsiCodes(compiled.Error().Rendered());
 	}
@@ -59,7 +59,7 @@ def Value = fn() -> Int => {
 		(
 			"Main.mmt",
 			R"(module Main
-import { "Alpha.mmt", "Zulu.mmt" }
+import { Alpha, Zulu }
 def main = fn() -> Int => Alpha::Value() + Zulu::Value();
 )"
 		)
@@ -188,7 +188,7 @@ def Value: Int = "zulu";
 		(
 			"Main.mmt",
 			R"(module Main
-import { "Alpha.mmt", "Zulu.mmt" }
+import { Alpha, Zulu }
 def total = Alpha::Value + Zulu::Value;
 )"
 		)

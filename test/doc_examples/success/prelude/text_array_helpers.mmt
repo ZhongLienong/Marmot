@@ -2,8 +2,8 @@ module PreludeTextArrayHelpers
 
 import
 {
-    "./projects/marmotstdlib/MarmotPrelude/TextUtil.mmt",
-    "./projects/marmotstdlib/MarmotPrelude/ArrayUtil.mmt"
+    TextUtil,
+    ArrayUtil
 }
 
 def words = TextUtil::Split(TextUtil::Trim("  alpha beta  "), " ");

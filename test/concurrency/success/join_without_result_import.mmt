@@ -1,7 +1,7 @@
 module JoinWithoutResultImport
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt" }
+import { Concurrency }
 
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 // `Concurrency::Join` evaluates to Result<T, WorkerError>, and it is declared in
 // Concurrency.mmt, which names both types itself. So a file that joins and hands the

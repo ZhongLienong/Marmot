@@ -12,37 +12,9 @@
 
 namespace
 {
-	std::filesystem::path RepositoryRoot()
+	constexpr std::string_view JoinImports()
 	{
-		return std::filesystem::path(MARMOT_REPO_ROOT);
-	}
-
-	std::string MarmotPathLiteral(const std::filesystem::path& path)
-	{
-		std::error_code error_code;
-		const std::filesystem::path canonical_path = std::filesystem::weakly_canonical(path, error_code);
-		if (!error_code)
-		{
-			return canonical_path.generic_string();
-		}
-
-		return path.lexically_normal().generic_string();
-	}
-
-	// The imports a program joining a worker needs: `join` evaluates to
-	// Result<T, WorkerError>, and the program prints what it received.
-	std::string JoinImports()
-	{
-		const std::filesystem::path prelude = RepositoryRoot() / "projects" / "marmotstdlib" / "MarmotPrelude";
-		return std::format
-		(
-			R"(import {{ "{}", "{}", "{}", "{}" }})",
-			MarmotPathLiteral(prelude / "System.mmt"),
-			MarmotPathLiteral(prelude / "IO.mmt"),
-			MarmotPathLiteral(prelude / "Concurrency.mmt"),
-			MarmotPathLiteral(prelude / "Prelude" / "Result.mmt")
-		)
-			+ R"(
+		return R"(import { System, IO, Concurrency, Result }
 use Result.{Result}
 use Concurrency.{WorkerError})";
 	}

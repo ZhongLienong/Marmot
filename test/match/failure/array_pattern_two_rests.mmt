@@ -1,5 +1,5 @@
 module ArrayPatternTwoRests
-import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+import { IO }
 
 def Describe = fn(values: Array<Int>) -> Int => match values with
     case [..before, 0, ..after] => #before + #after

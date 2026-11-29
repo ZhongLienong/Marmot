@@ -2,7 +2,7 @@ module RecursiveLocalDefinition
 // A definition may read itself from inside a function body, which runs after
 // the definition finishes. That is how a local definition recurses.
 
-import { <IO> }
+import { IO }
 
 def Test = fn() -> Int =>
 {

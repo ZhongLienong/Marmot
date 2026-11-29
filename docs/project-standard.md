@@ -100,11 +100,14 @@ versions exactly.
 
 ## Module Naming
 
-Module names should mirror paths relative to `source_dir`:
+Module names mirror paths relative to `source_dir`:
 
 `src/Foo/Bar.mmt` -> `module Foo.Bar`
 
 If you keep modules at the project root, set `source_dir = "."`.
+With `module_namespace = "Foo"` in `[project]` or `[package]`, the source
+root supplies that namespace. In that layout, `src/Bar.mmt` declares
+`module Foo.Bar` for a project whose source directory is `src`.
 
 ## Search Paths
 

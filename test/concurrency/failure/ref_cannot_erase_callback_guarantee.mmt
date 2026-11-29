@@ -1,5 +1,5 @@
 module RefCannotEraseCallbackGuarantee
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt" }
+import { Concurrency }
 
 def Replace = fn(slot: Ref<fn() -> Int>, cell: Ref<Int>) -> Unit => {
     slot := fn() -> Int => *cell;

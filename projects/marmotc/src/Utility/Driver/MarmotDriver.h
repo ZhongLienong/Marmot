@@ -26,8 +26,8 @@ namespace MarmotDriver
 
 	[[nodiscard]] bool ShouldEmitMachineReadableWarnings();
 	// What marmotc compiles with when it is given a file and no build plan:
-	// `<Name>` imports through MARMOT_PATH, and no native packages.
-	[[nodiscard]] CompilationInputs EnvironmentCompilationInputs();
+	// The entry directory and MARMOT_PATH supply named imports for standalone files.
+	[[nodiscard]] CompilationInputs EnvironmentCompilationInputs(const std::filesystem::path& entry = {});
 	// Compiles with EnvironmentCompilationInputs().
 	[[nodiscard]] MarmotResult::CompiledProgramReportResult CompileSourceWithReport(std::string source_code, std::string file_name);
 	[[nodiscard]] MarmotResult::CompiledProgramReportResult CompileSourceWithReport(std::string source_code, std::string file_name, CompilationInputs inputs);

@@ -1,5 +1,5 @@
 module SpawnRefCapture
-import { "../../../projects/marmotstdlib/MarmotPrelude/Concurrency.mmt" }
+import { Concurrency }
 
 def Start = fn(value: Int) -> Worker<Int> => {
     def cell = ref value;

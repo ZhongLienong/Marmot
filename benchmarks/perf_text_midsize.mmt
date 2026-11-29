@@ -1,5 +1,5 @@
 module PerfTextMidsize
-import { "../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../projects/marmotstdlib/MarmotPrelude/DateTime.mmt", "support/Timing.mmt" }
+import { IO, DateTime, Timing }
 
 // v2 port: the loop's `matches += 1` and `i += 1` are now a tail-recursive walk
 // carrying both counters. Each step still builds and compares one mid-size text.
