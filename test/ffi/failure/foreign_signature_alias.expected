@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/ffi/failure/foreign_signature_alias.mmt:4
+  |
+4 | foreign "MARMOT_FFI_TextLength" Length: LengthSignature;
+  |                                         ^^^^^^^^^^^^^^^ A foreign declaration requires a direct 'fn(...) -> ...' signature.
+  |

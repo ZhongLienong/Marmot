@@ -5,7 +5,7 @@ module TypeDeclarationSum
 
 import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
 
-type Shape = Dot | Line(Int) | Box(Int, Int);
+type Shape = Dot | Line(Int,) | Box(Int, Int);
 
 // Recursive: a variant naming the type being declared.
 type IntList = Nil | Cons(Int, IntList);

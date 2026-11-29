@@ -566,9 +566,9 @@ MarmotResult::TypeResult Parser::ParseType(bool is_foreign)
 				Token::Name::LEFT_PAREN,
 				[this](Token&&) -> MarmotResult::TypeResult
 				{
-					if (Match(Token::Name::RIGHT_PAREN))
+					if (Check(Token::Name::RIGHT_PAREN, 0))
 					{
-						return MarmotType::MakeLiteralType<MarmotType::UnitType>();
+						return MarmotCompiler::Failure(GenerateParserError("Write 'Unit' for the type of '()'.", Peek(0)));
 					}
 
 					return ParseType()
@@ -798,6 +798,11 @@ MarmotResult::TypeResult Parser::ParseType(bool is_foreign)
 
 								if (Match(Token::Name::LEFT_ANGLE))
 								{
+									if (Check(Token::Name::RIGHT_ANGLE, 0) || Check(Token::Name::RIGHT_SHIFT, 0))
+									{
+										return MarmotCompiler::Failure(GenerateParserError("Expected at least one type argument between '<' and '>'.", Peek(0)));
+									}
+
 									MarmotResult::TypeListResult type_args_result = ParseDelimitedZeroOrMoreLimited<std::shared_ptr<MarmotType>>
 										(
 											[this]() { return ParseType(); },
@@ -883,6 +888,11 @@ MarmotResult::TypeResult Parser::ParseType(bool is_foreign)
 
 MarmotResult::TokenListResult Parser::ParseGenericParameters(std::vector<std::shared_ptr<MarmotType>>* out_types)
 {
+	if (Check(Token::Name::RIGHT_ANGLE, 0))
+	{
+		return MarmotCompiler::Failure(GenerateParserError("Expected at least one generic parameter between '<' and '>'.", Peek(0)));
+	}
+
 	return ParseDelimitedZeroOrMoreLimited<Token>
 		(
 			[this, out_types]() -> MarmotResult::TokenResult

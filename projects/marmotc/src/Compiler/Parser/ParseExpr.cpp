@@ -445,7 +445,7 @@ MarmotResult::ExpressionResult Parser::ParseArrayAccessHelper(std::unique_ptr<Ma
 		(
 			[&op, &arr_var, this](Token&&) ->MarmotResult::ExpressionResult
 			{
-				return ParseLogicalOr()
+				return ParseExpression()
 					.AndThen
 					(
 						[&op, &arr_var, this](std::unique_ptr<MarmotExpression>&& index) ->MarmotResult::ExpressionResult
@@ -605,9 +605,11 @@ MarmotResult::ExpressionResult Parser::FinishNamedConstruct(Token&& constructor_
 
 MarmotResult::ExpressionResult Parser::ParsePrimary()
 {
-	if (Match(Token::Name::LEFT_BRACE))
+	if (Check(Token::Name::LEFT_BRACE, 0))
 	{
-		return ProbeRecordUpdate()
+		const bool is_record_update = ProbeRecordUpdate();
+		Advance();
+		return is_record_update
 			? ParseRecordUpdate()
 			: ParseBlockExpression();
 	}
@@ -931,7 +933,7 @@ MarmotResult::ExpressionResult Parser::ParsePipe()
 
 bool Parser::ProbeRecordUpdate()
 {
-	// Called with the opening '{' already consumed, so Peek(0) is the first token inside.
+	// Peek(0) is the opening '{', so the scan starts one token ahead.
 	//
 	// '{' opens a block today. A record update `{ source with f = v }` is told apart by
 	// scanning at nesting depth 0 for the first of ';' (block), '}' (block) or 'with'
@@ -949,7 +951,7 @@ bool Parser::ProbeRecordUpdate()
 
 	while (true)
 	{
-		Token::Name current = Peek(offset).m_token_name;
+		Token::Name current = Peek(offset + 1).m_token_name;
 
 		if (current == Token::Name::END_OF_FILE)
 		{
@@ -1482,33 +1484,16 @@ MarmotResult::ExpressionResult Parser::ParseFunctionExpression()
 					}
 					PushActiveConstraints(constraints);
 
-					// If body is a block, parse just the block without continuing to parse calls
-					// This prevents `fn() => {}()` from parsing `()` as part of the function body.
-					//
-					// A record update is not a block: its value is a struct you may well want to project
-					// or call straight away, so `=> { c with p = 1 }.port` must behave exactly as it does
-					// in expression position. It therefore does continue through the postfix chain. The
-					// asymmetry is deliberate - the two constructs genuinely differ.
+					// A plain block ends the body, so `fn() => {}()` calls the function.
 					MarmotResult::ExpressionResult body_result = [this, is_pipe_stage]() -> MarmotResult::ExpressionResult
 						{
-							if (!Match(Token::Name::LEFT_BRACE))
+							if (Check(Token::Name::LEFT_BRACE, 0) && !ProbeRecordUpdate())
 							{
-								return is_pipe_stage ? ParseBitwiseOr() : ParseExpression();
-							}
-
-							if (!ProbeRecordUpdate())
-							{
+								Advance();
 								return ParseBlockExpression();
 							}
 
-							return ParseRecordUpdate()
-								.AndThen
-								(
-									[this](std::unique_ptr<MarmotExpression>&& record_update) -> MarmotResult::ExpressionResult
-									{
-										return ParsePostfixChain(std::move(record_update));
-									}
-								);
+							return is_pipe_stage ? ParseBitwiseOr() : ParseExpression();
 						}();
 
 					if (!body_result.HasValue())

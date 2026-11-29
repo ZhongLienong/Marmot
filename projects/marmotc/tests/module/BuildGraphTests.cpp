@@ -139,7 +139,7 @@ TEST_CASE("ModuleManager preserves dependency metadata and strips module stateme
 		(
 			"Lib.mmt",
 			"module Lib\n"
-			"public export { PrintLine, Parse }\n"
+			"public export { PrintLine, Parse, }\n"
 			"def PrintLine = fn() -> Int => 0;\n"
 			"def Parse = fn() -> Int => 0;\n"
 		),
@@ -195,6 +195,38 @@ TEST_CASE("ModuleManager preserves dependency metadata and strips module stateme
 	REQUIRE(graph.GetCompilationTiers() == expected_tiers);
 }
 
+TEST_CASE("ModuleManager rejects malformed export lists", "[module][discovery]")
+{
+	struct ExportSyntaxCase
+	{
+		std::string_view m_export;
+		std::string_view m_message;
+	};
+	const ExportSyntaxCase cases[]
+	{
+		{ "public export", "Expected '{' after 'export'." },
+		{ "public export {}", "Expected at least one name in export list." },
+		{ "private export { Value Other }", "Expected ',' or '}' in export list." },
+		{ "public export { Value,, 42 }", "Expected identifier in export list." },
+		{ "public export { Value, 42 }", "Expected identifier in export list." },
+		{ "public export { Value", "Expected '}' to close export list." }
+	};
+
+	for (const ExportSyntaxCase& test_case : cases)
+	{
+		CAPTURE(test_case.m_export);
+		const MarmotTest::SourceFixture source(std::format("module Main\ndef Value = 1;\ndef Other = 2;\n{}\n", test_case.m_export));
+		MarmotResult::LexerResult tokens = Lexer(std::string(source.SourceCode()), source.FileName()).Lex();
+		REQUIRE(tokens.HasValue());
+		MarmotResult::ModuleManagerResult graph = ModuleManager::GenerateBuildGraph(std::move(tokens).Value(), source.FileName(), source.SourceLines(), CompilationInputs());
+		REQUIRE_FALSE(graph.HasValue());
+		CHECK(graph.Error().m_stage == CompilerStage::Module);
+		CHECK(graph.Error().m_message == test_case.m_message);
+		REQUIRE(graph.Error().m_location.HasValue());
+		CHECK(graph.Error().m_location->m_line == 4);
+	}
+}
+
 TEST_CASE("ModuleManager preserves dotted module names in use imports", "[module][graph]")
 {
 	const MarmotTest::TempProject project
@@ -204,7 +236,7 @@ TEST_CASE("ModuleManager preserves dotted module names in use imports", "[module
 			"Main.mmt",
 			"module Main\n"
 			"import { \"./MathVector.mmt\" }\n"
-			"use Math.Vector.{add, sub}\n"
+			"use Math.Vector.{add, sub,}\n"
 			"def main = fn() -> Int => 0;\n"
 		),
 		MarmotTest::TempProjectFile
@@ -360,6 +392,35 @@ TEST_CASE("ModuleManager returns a diagnostic for malformed dotted use syntax", 
 	expectation.m_stage = CompilerStage::Module;
 	expectation.m_rendered_substrings = { "use statement" };
 	RequireErrorMatches(error, expectation);
+}
+
+TEST_CASE("ModuleManager requires braced use lists without a semicolon", "[module][graph]")
+{
+	struct UseSyntaxCase
+	{
+		std::string_view m_statement;
+		std::string_view m_message;
+	};
+	const UseSyntaxCase cases[]
+	{
+		{ "use Math.add", "Expected a braced list after the module name in a use statement." },
+		{ "use Math.Vector.add", "Expected a braced list after the module name in a use statement." },
+		{ "use Math.Vector.{add};", "A use statement ends at '}'. Remove the trailing ';'." }
+	};
+
+	for (const UseSyntaxCase& test_case : cases)
+	{
+		CAPTURE(test_case.m_statement);
+		const MarmotTest::SourceFixture source(std::format("module Main\n{}\ndef value = 1;\n", test_case.m_statement));
+		MarmotResult::LexerResult tokens = Lexer(std::string(source.SourceCode()), source.FileName()).Lex();
+		REQUIRE(tokens.HasValue());
+		MarmotResult::ModuleManagerResult graph = ModuleManager::GenerateBuildGraph(std::move(tokens).Value(), source.FileName(), source.SourceLines(), CompilationInputs());
+		REQUIRE_FALSE(graph.HasValue());
+		CHECK(graph.Error().m_stage == CompilerStage::Module);
+		CHECK(graph.Error().m_message == test_case.m_message);
+		REQUIRE(graph.Error().m_location.HasValue());
+		CHECK(graph.Error().m_location->m_line == 2);
+	}
 }
 
 TEST_CASE("ModuleManager returns a diagnostic for import statements without braces", "[module][graph]")

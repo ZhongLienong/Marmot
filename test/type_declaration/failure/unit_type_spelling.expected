@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/type_declaration/failure/unit_type_spelling.mmt:3
+  |
+3 | def completed: () = ();
+  |                 ^ Write 'Unit' for the type of '()'.
+  |

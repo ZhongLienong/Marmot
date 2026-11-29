@@ -47,7 +47,8 @@ UTF-8. Unknown and malformed escapes are lexer errors.
 ```
 program      = module item* ;
 module       = 'module' IDENTIFIER ('.' IDENTIFIER)* ;
-item         = import | use | export | declaration | expression ';' ;
+item         = import | use | export | statement ;
+statement    = declaration | expression ';' ;
 import       = 'import' '{' importPath (',' importPath)* ','? '}' ;
 importPath   = TEXT | systemName ;         // "./path.mmt" or <Name>
 systemName   = '<' IDENTIFIER ('.' IDENTIFIER)* '>' ;
@@ -58,6 +59,8 @@ moduleName   = IDENTIFIER ('.' IDENTIFIER)* ;
 
 A program is its top-level items, run in order; there is no entry function, and
 a definition named `main` is an ordinary one.
+
+`import`, `use`, and export declarations appear only at module scope.
 
 Write `<Name>` to find a module on the search path. To import a
 file, put its path in quotes. After importing the module, refer to an exported
@@ -77,37 +80,46 @@ destructure  = '(' bindingPattern (',' bindingPattern)* ')'
 bindingFields= bindingField (',' bindingField)* (',' '..')? | '..' ;
 bindingField = IDENTIFIER '=' bindingPattern ;
 
-typeDecl     = 'type' IDENTIFIER typeParams? constraints? '='
+typeName     = IDENTIFIER ;                                // starts with A-Z or '_'
+typeDecl     = 'type' typeName typeParams? constraints? '='
                (record deriving? | variants deriving? | type) ';' ;
 record       = '{' (field (',' field)* ','?)? '}' ;
 field        = IDENTIFIER ':' type ;
 variants     = variant ('|' variant)+ | '|' variant ('|' variant)* ;
-variant      = IDENTIFIER ('(' type (',' type)* ')')? ;
-deriving     = 'deriving' '(' IDENTIFIER (',' IDENTIFIER)* ')' ;
+variant      = IDENTIFIER ('(' type (',' type)* ','? ')')? ;
+deriving     = 'deriving' '(' IDENTIFIER (',' IDENTIFIER)* ','? ')' ;
              // a record derives Equatable, Hashable, Orderable, Convertible
              // or Transferable;
              // a union those, plus Map, Bind and Unwrap
 
-alias        = 'alias' IDENTIFIER typeParams? '=' type ';' ;
+alias        = 'alias' typeName typeParams? '=' type ';' ;
 
-class        = 'class' IDENTIFIER typeParams '{' classMember* '}' ';' ;
-classMember  = IDENTIFIER ':' type ';'                     // a method's signature
-             | 'type' IDENTIFIER ';' ;                     // an associated type
+class        = 'class' typeName typeParams '{' classMember* '}' ';' ;
+classMember  = classMethod | 'type' typeName ';' ;
+classMethod  = IDENTIFIER ':' 'fn' '(' (typedParam (',' typedParam)* ','?)? ')'
+               '->' type ';' ;
+typedParam   = IDENTIFIER ':' type ;
 
-instance     = 'instance' IDENTIFIER '<' type (',' type)* '>' constraints?
-               '{' (define | 'type' IDENTIFIER '=' type ';')* '}' ';' ;
+instance     = 'instance' IDENTIFIER typeArgs constraints?
+               '{' instanceMember* '}' ';' ;
+instanceMember = instanceMethod | 'type' typeName '=' type ';' ;
+instanceMethod = 'def' IDENTIFIER '=' 'fn' typeParams?
+                 '(' (typedParam (',' typedParam)* ','?)? ')'
+                 '->' type '=>' expression ';' ;
 
-foreign      = 'foreign' TEXT IDENTIFIER ':' type ('from' TEXT)? ';' ;
+foreign      = 'foreign' TEXT IDENTIFIER ':' functionType ('from' TEXT)? ';' ;
 
-typeParams   = '<' IDENTIFIER (',' IDENTIFIER)* '>' ;
+typeParams   = '<' IDENTIFIER (',' IDENTIFIER)* ','? '>' ;
+typeArgs     = '<' type (',' type)* ','? '>' ;
 constraints  = 'where' constraint (',' constraint)* ;
-constraint   = IDENTIFIER '<' type (',' type)* '>' | projection '~' type ;
-projection   = IDENTIFIER '::' IDENTIFIER '<' type (',' type)* '>' ;
+constraint   = IDENTIFIER typeArgs | projection '~' type ;
+projection   = IDENTIFIER '::' IDENTIFIER typeArgs ;
 ```
 
 A type with a representation on the right of `=` is a newtype, such as
 `type Meters = Int;`. A union with just one variant uses a leading `|`.
 Constraints on a type declaration require type parameters.
+A `deriving` clause is allowed only on a module-level record or union declaration.
 
 A module's top-level statements run in order, and a function's body runs when
 it is called. So a function may name a top-level definition that comes after
@@ -132,7 +144,7 @@ library. Without `from`, the symbol must be a runtime builtin.
 
 ```
 type         = functionType | atomType ;
-functionType = 'fn' '(' (type (',' type)*)? ')' '->' type ;
+functionType = 'fn' '(' (type (',' type)* ','?)? ')' '->' type ;
 atomType     = 'Int' | 'Float' | 'Bool' | 'Byte' | 'Word' | 'Text' | 'Unit'
              | 'Never'
              | 'Array' '<' type '>'
@@ -140,7 +152,8 @@ atomType     = 'Int' | 'Float' | 'Bool' | 'Byte' | 'Word' | 'Text' | 'Unit'
              | 'Channel' '<' type '>'
              | 'Worker' '<' type '>'
              | 'Ref' '<' type '>'                         // a reference, unless Ref is a declared type
-             | qualifiedName ('<' type (',' type)* '>')? // a declared type or projection
+             | qualifiedName typeArgs?                  // a declared type or projection
+             | '(' type ')'                             // grouping
              | '(' type (',' type)+ ')' ;                 // a tuple
 qualifiedName = IDENTIFIER | moduleName '::' IDENTIFIER ('::' IDENTIFIER)? ;
 ```
@@ -172,8 +185,10 @@ Different levels may be mixed without parentheses: `a + b * c` means
 | 12 | `e + e`, `e - e`, `e ++ e` (concatenation) |
 | 13 | `e * e`, `e / e`, `e % e` |
 | 14 | `!e`, `~e`, `#e` (length), `+e`, `-e`, `ref e`, `*e` (dereference) |
-| 15 | `f(args)`, `e[index]`, `e.field`, `Module::name` |
+| 15 | `f(...)`, `e[index]`, `e.field`, `Module::name` |
 | 16 | primary |
+
+An index is a full expression, as in `items[i as Int]`.
 
 ```
 primary      = INTEGER | FLOAT | TEXT | 'true' | 'false' | '(' ')'
@@ -183,15 +198,16 @@ primary      = INTEGER | FLOAT | TEXT | 'true' | 'false' | '(' ')'
              | array | comprehension | block | function
              | if | match | for | recordUpdate | construct ;
 
+callArgs     = '(' (expression (',' expression)* ','?)? ')' ;
 array        = '[' (expression (',' expression)* ','?)? ']' ;
 comprehension= '[' expression 'for' binder 'in' expression ']' ;
-block        = '{' item* expression? '}' ;
-function     = 'fn' typeParams? '(' (param (',' param)*)? ')'
+block        = '{' statement* expression? '}' ;
+function     = 'fn' typeParams? '(' (param (',' param)* ','?)? ')'
                ('->' type)? constraints? '=>' expression ;
 param        = binder (':' type)? ;
 if           = 'if' expression 'then' expression 'else' expression ;
 for          = 'for' bindingPattern 'in' expression block ;
-recordUpdate = '{' expression 'with' fieldSet (',' fieldSet)* '}' ;
+recordUpdate = '{' expression 'with' fieldSet (',' fieldSet)* ','? '}' ;
 fieldSet     = IDENTIFIER ('.' IDENTIFIER)* '=' expression ;
 construct    = (IDENTIFIER ('.' IDENTIFIER)* '::')? IDENTIFIER       // a record type
                '{' fieldValue (',' fieldValue)* ','? '}' ;
@@ -199,6 +215,8 @@ fieldValue   = IDENTIFIER '=' expression ;
 match        = 'match' expression 'with' case+ ;
 case         = 'case' pattern ('if' expression)? '=>' expression ;
 ```
+
+Function calls and positional constructors use `callArgs`.
 
 A record is built by calling its type's name, `Point(1, 2)`, or by naming its
 fields, in any order and each exactly once, `Point { y = 2, x = 1 }`. The fields
@@ -221,10 +239,14 @@ forms and `Ref<T>` need no import. Bindings remain immutable. Group a
 compound initializer, as in `ref (a + b)`; a write's right operand is a full
 expression, as in `counter := (*counter) + 1`.
 
-A `function` that is the right operand of `|>` is one stage of the pipeline: its
-body is parsed as a pipe operand (level 5 and tighter), so it ends before the
-next `|>`. `x |> fn(a) => f(a) |> g` is `g(f(x))`, and a later stage cannot name
-`a`. Any other function's body is a whole `expression`.
+A plain block immediately after `=>` forms the entire function body. In
+`fn() => { 1 }()`, the final `()` calls the function.
+
+A body beginning with a record update or a token other than `{` is a full
+`expression` outside a pipe stage. For a function on the right of `|>`, such
+a body is parsed as a pipe operand (level 5 and tighter). It ends before the
+next `|>`, so `x |> fn(a) => f(a) |> g` is `g(f(x))` and the later stage
+cannot name `a`.
 
 ## Patterns
 

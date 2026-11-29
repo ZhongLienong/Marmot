@@ -5,7 +5,7 @@ module TypeDeclarationGenericParity
 
 import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Equatable.mmt", "../../../projects/marmotstdlib/MarmotPrelude/Hashable.mmt" }
 
-type Pair<A, B> =
+type Pair<A, B,> =
 {
     first: A,
     second: B
@@ -20,7 +20,7 @@ type Tagged =
 }
 deriving(Equatable, Hashable);
 
-def HashValue = fn<T>(value: T) -> Int where Hashable<T> =>
+def HashValue = fn<T,>(value: T) -> Int where Hashable<T> =>
 {
     Hashable::Hash(value)
 };

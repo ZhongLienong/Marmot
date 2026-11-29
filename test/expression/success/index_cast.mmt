@@ -1,0 +1,8 @@
+module IndexCast
+
+import { "../../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+
+def items = [11, 42];
+def index = 1 as Word;
+
+IO::PrintLine(items[index as Int] as Text);

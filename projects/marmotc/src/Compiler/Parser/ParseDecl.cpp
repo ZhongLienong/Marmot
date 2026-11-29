@@ -355,6 +355,11 @@ Parser::ParsedTypeResult Parser::ParseUnionBody(TypeDeclarationHeader&& header)
 							std::vector<std::shared_ptr<MarmotType>> member_types;
 							if (Match(Token::Name::LEFT_PAREN))
 							{
+								if (Check(Token::Name::RIGHT_PAREN, 0))
+								{
+									return MarmotCompiler::Failure(GenerateParserError("Remove '()' when declaring a union variant with no fields.", Previous()));
+								}
+
 								MarmotResult::TypeListResult member_types_result = ParseDelimitedZeroOrMoreLimited<std::shared_ptr<MarmotType>>
 								(
 									[this]() { return ParseType(); },
@@ -1197,6 +1202,11 @@ MarmotResult::StatementResult Parser::ParseForeignStatement()
 										(
 											[&]() -> MarmotResult::StatementResult
 											{
+												if (!Check(Token::Name::FUNCTION, 0))
+												{
+													return MarmotCompiler::Failure(GenerateParserError("A foreign declaration requires a direct 'fn(...) -> ...' signature.", Peek(0)));
+												}
+
 												m_state.m_allow_implicit_generic_params = true;
 
 												constexpr bool is_foreign = true;
@@ -1205,13 +1215,8 @@ MarmotResult::StatementResult Parser::ParseForeignStatement()
 													(
 																[&foreign_name, &function_name, &binding, this](std::shared_ptr<MarmotType>&& type)->MarmotResult::StatementResult
 														{
-															if (!type->IsType<MarmotType::FunctionType>())
-															{
-																return MarmotCompiler::Failure(GenerateParserError("'foreign' only applies to function types.", function_name));
-															}
-
-																	MarmotCompiler::Optional<std::string> library;
-																	if (Check(Token::Name::IDENTIFIER_LITERAL, 0) && Peek(0).m_lexeme == "from")
+															MarmotCompiler::Optional<std::string> library;
+															if (Check(Token::Name::IDENTIFIER_LITERAL, 0) && Peek(0).m_lexeme == "from")
 															{
 																Advance();
 																MarmotResult::TokenResult library_name = Consume(Token::Name::TEXT_LITERAL, "Expected the library name after 'from'.");

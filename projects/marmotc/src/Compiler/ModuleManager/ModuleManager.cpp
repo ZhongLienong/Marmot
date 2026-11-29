@@ -37,11 +37,6 @@ namespace
 			CompilerErrorCode::ModuleCircularDependency
 		);
 	}
-
-	std::string JoinDottedSegments(const std::vector<std::string>& segments, size_t count)
-	{
-		return segments | std::views::take(count) | std::views::join_with('.') | std::ranges::to<std::string>();
-	}
 }
 
 struct ModuleManager::DiscoveryState
@@ -398,15 +393,9 @@ int ModuleManager::ComputeStatementEnd(const TokenStream& tokens, int start, Sta
 			SkipWhiteSpace(tokens, current);
 		}
 
-		if (!SkipBracedBlock(tokens, current))
-		{
-			while (current < tokens.Size() && tokens[current].m_token_name == Token::Name::IDENTIFIER_LITERAL)
-			{
-				current += 1;
-				SkipWhiteSpace(tokens, current);
-			}
-		}
-
+		SkipBracedBlock(tokens, current);
+		SkipWhiteSpace(tokens, current);
+		// Include a trailing semicolon in the span so extraction can diagnose it.
 		if (current < tokens.Size() && tokens[current].m_token_name == Token::Name::SINGLE_SEMICOLON)
 		{
 			current += 1;
@@ -581,62 +570,78 @@ MarmotResult::Result<ModuleDeclaration> ModuleManager::ExtractModuleDeclaration(
 	}
 
 	std::vector<ModuleExport> all_exports;
+	const auto export_error = [this](std::string_view message, const Token& token)
+	{
+		return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module, message, token, m_file_name, m_source_lines));
+	};
 
 	for (const StatementSpan& span : spans)
 	{
-		if (span.m_type == StatementType::EXPORT)
+		if (span.m_type != StatementType::EXPORT)
 		{
-			int current = span.m_start;
-			VisibilityLevel visibility = VisibilityLevel::Public;
+			continue;
+		}
 
-			if (tokens[current].m_token_name == Token::Name::EXPORT)
+		const Token& visibility_token = tokens[span.m_start];
+		if (visibility_token.m_token_name == Token::Name::EXPORT)
+		{
+			return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module, "An export list needs a visibility.", visibility_token, m_file_name, m_source_lines, "Write 'public export { ... }' to export to every module, or 'private export { ... }' to export within this module's namespace."));
+		}
+		const VisibilityLevel visibility = visibility_token.m_token_name == Token::Name::PRIVATE ? VisibilityLevel::Private : VisibilityLevel::Public;
+
+		int current = span.m_start + 1;
+		SkipWhiteSpace(tokens, current);
+		const Token& export_token = tokens[current];
+		current += 1;
+		SkipWhiteSpace(tokens, current);
+		const auto at = [&tokens, &span, &current](Token::Name name)
+		{
+			return current < span.m_end && tokens[current].m_token_name == name;
+		};
+
+		if (!at(Token::Name::LEFT_BRACE))
+		{
+			return export_error("Expected '{' after 'export'.", export_token);
+		}
+
+		const Token& open_brace = tokens[current];
+		current += 1;
+		SkipWhiteSpace(tokens, current);
+		if (at(Token::Name::RIGHT_BRACE))
+		{
+			return export_error("Expected at least one name in export list.", tokens[current]);
+		}
+
+		while (current < span.m_end && !at(Token::Name::END_OF_FILE))
+		{
+			if (!at(Token::Name::IDENTIFIER_LITERAL))
 			{
-				return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module, "An export list needs a visibility.", tokens[current], m_file_name, m_source_lines, "Write 'public export { ... }' to export to every module, or 'private export { ... }' to export within this module's namespace."));
+				return export_error("Expected identifier in export list.", tokens[current]);
 			}
 
-			if (tokens[current].m_token_name == Token::Name::PUBLIC)
+			all_exports.emplace_back(tokens[current], visibility);
+			current += 1;
+			SkipWhiteSpace(tokens, current);
+			if (!at(Token::Name::COMMA))
 			{
-				visibility = VisibilityLevel::Public;
-			}
-			else if (tokens[current].m_token_name == Token::Name::PRIVATE)
-			{
-				visibility = VisibilityLevel::Private;
+				break;
 			}
 
 			current += 1;
 			SkipWhiteSpace(tokens, current);
-
-			if (current < tokens.Size() && tokens[current].m_token_name == Token::Name::EXPORT)
+			if (at(Token::Name::RIGHT_BRACE))
 			{
-				current += 1;
-				SkipWhiteSpace(tokens, current);
+				break;
 			}
+		}
 
-			if (current < tokens.Size() && tokens[current].m_token_name == Token::Name::LEFT_BRACE)
-			{
-				current += 1;
-				SkipWhiteSpace(tokens, current);
-
-				while (current < span.m_end && tokens[current].m_token_name != Token::Name::RIGHT_BRACE)
-				{
-					if (tokens[current].m_token_name == Token::Name::IDENTIFIER_LITERAL)
-					{
-						all_exports.emplace_back(tokens[current], visibility);
-						current += 1;
-						SkipWhiteSpace(tokens, current);
-
-						if (current < span.m_end && tokens[current].m_token_name == Token::Name::COMMA)
-						{
-							current += 1;
-							SkipWhiteSpace(tokens, current);
-						}
-					}
-					else
-					{
-						current += 1;
-					}
-				}
-			}
+		if (current >= span.m_end || at(Token::Name::END_OF_FILE))
+		{
+			return export_error("Expected '}' to close export list.", open_brace);
+		}
+		if (!at(Token::Name::RIGHT_BRACE))
+		{
+			return export_error("Expected ',' or '}' in export list.", tokens[current]);
 		}
 	}
 
@@ -826,7 +831,7 @@ MarmotResult::Result<std::vector<UseImport>> ModuleManager::ExtractUseStatements
 
 				if (tokens[current].m_token_name == Token::Name::LEFT_BRACE)
 				{
-					const std::string module_name = JoinDottedSegments(segments, segments.size());
+					const std::string module_name = segments | std::views::join_with('.') | std::ranges::to<std::string>();
 					current += 1;
 					SkipWhiteSpace(tokens, current);
 
@@ -920,41 +925,19 @@ MarmotResult::Result<std::vector<UseImport>> ModuleManager::ExtractUseStatements
 
 			if (!parsed_braced_use)
 			{
-				if (segments.size() < 2u)
-				{
-					return MarmotCompiler::Failure
-					(
-						MarmotError::GenerateModuleErrorWithContext
-						(
-							"Expected imported symbol after module qualifier in use statement.",
-							span.m_line,
-							m_file_name
-						)
-					);
-				}
-
-				const std::string module_name = JoinDottedSegments(segments, segments.size() - 1u);
-				const std::string& symbol_name = segments.back();
-				use_imports.emplace_back(module_name, symbol_name);
-			}
-
-			if (current < span.m_end && tokens[current].m_token_name == Token::Name::SINGLE_SEMICOLON)
-			{
-				current += 1;
-				SkipWhiteSpace(tokens, current);
+				return MarmotCompiler::Failure(CompilerError::WithToken(
+					CompilerStage::Module,
+					"Expected a braced list after the module name in a use statement.",
+					tokens[span.m_start], m_file_name, m_source_lines,
+					"Write 'use Module.{name}' to bring a name into scope."));
 			}
 
 			if (current < span.m_end)
 			{
-				return MarmotCompiler::Failure
-				(
-					MarmotError::GenerateModuleErrorWithContext
-					(
-						"Unexpected token in use statement.",
-						tokens[current].m_line,
-						m_file_name
-					)
-				);
+				return MarmotCompiler::Failure(CompilerError::WithToken(
+					CompilerStage::Module,
+					"A use statement ends at '}'. Remove the trailing ';'.",
+					tokens[current], m_file_name, m_source_lines));
 			}
 		}
 	}

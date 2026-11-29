@@ -3,9 +3,9 @@ import { <IO> }
 
 IO::PrintLine("=== Special Literal Tests ===");
 
-// Unit literal
-def unit_val = ();
-IO::PrintLine("Unit literal: ()");
+// Unit type, literal and pattern
+def unit_val: (Unit) = ();
+IO::PrintLine(match unit_val with case () => "Unit literal: ()");
 
 // Zero values
 def zero_int = 0;

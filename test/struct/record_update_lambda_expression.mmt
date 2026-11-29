@@ -1,0 +1,13 @@
+module RecordUpdateLambdaExpression
+
+import { "../../projects/marmotstdlib/MarmotPrelude/IO.mmt" }
+
+type Point = { x: Int };
+def point = Point(1);
+
+def FromUpdate = fn() => { point with x = 2 }.x + 1;
+def Twice = fn(value: Int) -> Int => value * 2;
+def piped = 4 |> fn(value: Int) => { point with x = value }.x + 1 |> Twice;
+
+IO::PrintLine(FromUpdate() as Text);
+IO::PrintLine(piped as Text);
