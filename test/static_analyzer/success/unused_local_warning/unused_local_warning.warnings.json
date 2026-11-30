@@ -1,0 +1,17 @@
+[
+  {
+    "source": "marmot",
+    "severity": "warning",
+    "stage": "StaticAnalyzer",
+    "code": "UnusedLocal",
+    "message": "Binding 'unused' is never read.",
+    "file": "test/static_analyzer/success/unused_local_warning/unused_local_warning.mmt",
+    "line": 6,
+    "column": 8,
+    "endLine": 6,
+    "endColumn": 14,
+    "caret_length": 6,
+    "suggestion": null,
+    "relatedInformation": []
+  }
+]

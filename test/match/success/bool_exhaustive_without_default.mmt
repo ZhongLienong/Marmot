@@ -1,8 +1,0 @@
-module MatchBoolExhaustiveWithoutDefault
-import { IO, }
-
-def result = match true with
-    case false => 0
-    case true => 1;
-
-IO::PrintLine("result=" ++ (result as Text));

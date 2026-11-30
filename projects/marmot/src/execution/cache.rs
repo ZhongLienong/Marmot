@@ -8,7 +8,7 @@
 use crate::checksum;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 const VERSION: u32 = 1;
@@ -115,6 +115,19 @@ pub(crate) fn fresh(program: &Path, plan_json: &str, compiler: &Path) -> Option<
     for (file, hash) in &stamp.files {
         if checksum::file(Path::new(file)).ok()? != *hash {
             return None;
+        }
+    }
+    let directories: BTreeSet<&Path> = stamp.files.keys().filter_map(|file| Path::new(file).parent()).collect();
+    for directory in directories {
+        for entry in std::fs::read_dir(directory).ok()? {
+            let entry = entry.ok()?;
+            let path = entry.path();
+            if path.extension().is_some_and(|extension| extension == "mmt")
+                && path.is_file()
+                && !stamp.files.contains_key(path.to_string_lossy().as_ref())
+            {
+                return None;
+            }
         }
     }
     Some(stamp)

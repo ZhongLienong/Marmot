@@ -19,6 +19,7 @@ struct GenericFunctionInfo
 	std::shared_ptr<MarmotType> m_generic_return_type;
 	std::shared_ptr<const MarmotExpression> m_body;
 	std::string m_defining_module;
+	std::string m_source_file;
 
 	GenericFunctionInfo() = default;
 

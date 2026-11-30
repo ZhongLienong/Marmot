@@ -1,0 +1,6 @@
+Compilation failed :(
+Module Error at test/module/failure/reexport_ambiguous/reexport_ambiguous.mmt:7
+  |
+7 | export { Shared }
+  |          ^^^^^^ Symbol 'Shared' is exported but not defined in module 'reexport_ambiguous'
+  |

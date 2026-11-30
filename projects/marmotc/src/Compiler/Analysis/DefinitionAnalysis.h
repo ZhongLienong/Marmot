@@ -45,6 +45,7 @@ struct EditorAnalysis
 };
 
 using GlobalDeclarations = std::unordered_map<std::string, SymbolDeclaration>;
+using DocumentationLines = std::unordered_map<std::string, std::vector<int>>;
 
 struct ModuleDefinitions
 {
@@ -54,5 +55,5 @@ struct ModuleDefinitions
 	std::unordered_map<std::string, std::string> m_reexports;
 	std::vector<SymbolType> m_types;
 
-	static ModuleDefinitions Collect(MarmotProgramTree& program, const std::string& module_name, const std::unordered_map<int, std::string>& generic_parameter_names, const std::vector<int>& doc_comment_lines);
+	static ModuleDefinitions Collect(MarmotProgramTree& program, const std::string& module_name, const std::unordered_map<int, std::string>& generic_parameter_names, const DocumentationLines& documentation);
 };

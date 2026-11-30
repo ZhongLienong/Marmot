@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Compiler/Module/ModuleExports.h"
+#include "Compiler/BuildGraph/BuildGraph.h"
 #include "Compiler/Lowering/Lowering.h"
 #include "support/CompileHelpers.h"
 #include "Support/Expected.h"
@@ -9,62 +10,47 @@ namespace
 {
 	using TypeRef = std::shared_ptr<MarmotType>;
 
-	ModuleExport Export(std::string name, int line = 2)
+	ModuleExport Export(std::string name, int line = 2, std::string origin = {})
 	{
-		return ModuleExport(Token(std::move(name), Token::Name::IDENTIFIER_LITERAL, line, "Facade.mmt"), VisibilityLevel::Public);
+		ModuleExport exported(Token(std::move(name), Token::Name::IDENTIFIER_LITERAL, line, "Facade.mmt"));
+		exported.m_origin = std::move(origin);
+		return exported;
 	}
 }
 
-TEST_CASE("Imported access and re-export candidates share namespace visibility", "[module][publication]")
+TEST_CASE("Module imports expose only exported names", "[module][exports]")
 {
-	const ModuleExportMetadata::SymbolTable symbols = ModuleExportMetadata::SymbolTable()
-		.WithExport("Open", VisibilityLevel::Public)
-		.WithExport("Shared", VisibilityLevel::Private);
-	const std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies
-	{
-		std::make_shared<const ModuleExportMetadata>("Library.Zulu", "Zulu.mmt", symbols, ModuleExportMetadata::TypeEnvironment(), TypeclassMetadataMap(), GenericFunctions()),
-		std::make_shared<const ModuleExportMetadata>("Library.Alpha", "Alpha.mmt", symbols, ModuleExportMetadata::TypeEnvironment(), TypeclassMetadataMap(), GenericFunctions())
-	};
-	const MarmotCompiler::Expected<ModuleImports, ModuleImportConflict> imports = ModuleImports::Collect(dependencies);
+	const auto symbols = ModuleExportMetadata::ExportSet{ "Shared" };
+	const auto lib = std::make_shared<const ModuleExportMetadata>("Library", "Library", symbols, ModuleExportMetadata::TypeEnvironment{}, TypeclassMetadataMap{}, GenericFunctions{});
+	const std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies{ lib };
+	const auto imports = ModuleImports::Collect(dependencies);
 	REQUIRE(imports.HasValue());
-	CHECK(imports->AccessFrom("App.Main", "Library.Alpha", "Open") == ImportedSymbolAccess::Accessible);
-	CHECK(imports->AccessFrom("Library.Main", "Library.Alpha", "Shared") == ImportedSymbolAccess::Accessible);
-	CHECK(imports->AccessFrom("App.Main", "Library.Alpha", "Shared") == ImportedSymbolAccess::PrivateInaccessible);
-	CHECK(imports->AccessFrom("", "Library.Alpha", "Shared") == ImportedSymbolAccess::PrivateInaccessible);
-	CHECK(imports->AccessFrom("Library.Main", "Library.Alpha", "Missing") == ImportedSymbolAccess::SymbolNotExported);
-	CHECK(imports->AccessFrom("Library.Main", "Missing", "Shared") == ImportedSymbolAccess::ModuleNotFound);
-	CHECK(imports->ReexportOrigins("App.Main", "Shared", {}).empty());
-	CHECK(imports->ReexportOrigins("Library.Main", "Shared", {}) == std::vector<std::string>{ "Library.Alpha", "Library.Zulu" });
-	const std::vector<UseImport> uses{ UseImport("Library.Zulu", "Shared") };
-	CHECK(imports->ReexportOrigins("Library.Main", "Shared", uses) == std::vector<std::string>{ "Library.Zulu" });
-	CHECK(imports->ReexportOrigins("App.Main", "Shared", uses).empty());
+	CHECK(imports->AccessFrom("Library", "Shared") == ImportedSymbolAccess::Accessible);
+	CHECK(imports->AccessFrom("Library", "Hidden") == ImportedSymbolAccess::SymbolNotExported);
+	CHECK(imports->AccessFrom("Other", "Shared") == ImportedSymbolAccess::ModuleNotFound);
 }
 
 TEST_CASE("Publication keeps re-exported type and generic origins through another importer", "[module][publication]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> origin = MarmotTest::LowerSnippetWithDiagnostics(R"(module Origin
-public export { Copy }
+	MarmotResult::DiagnosticsResult<LoweredModule> origin = MarmotTest::LowerSnippetWithDiagnostics(R"(export { Copy }
 def Copy = fn<T>(value: T) -> T => value;
-)");
+)", "Origin.mmt");
 	REQUIRE(origin.HasValue());
 	const std::shared_ptr<const MarmotExpression> body = origin->m_generic_functions.at("Copy").m_body;
 	const TypeRef point = MarmotType::MakeStructType("Point", "Origin", {}, {});
-	const ModuleExportMetadata::SymbolTable symbols = ModuleExportMetadata::SymbolTable()
-		.WithExport("Point", VisibilityLevel::Public)
-		.WithExport("Copy", VisibilityLevel::Public);
+	const ModuleExportMetadata::ExportSet symbols{ "Point", "Copy" };
 	const std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies
 	{
 		std::make_shared<const ModuleExportMetadata>("Origin", "Origin.mmt", symbols, ModuleExportMetadata::TypeEnvironment{ { "Point", point } }, TypeclassMetadataMap(), std::move(origin->m_generic_functions))
 	};
 	const MarmotCompiler::Expected<ModuleImports, ModuleImportConflict> imports = ModuleImports::Collect(dependencies);
 	REQUIRE(imports.HasValue());
-	const ModuleDeclaration declaration = ModuleDeclaration("Facade", "Facade.mmt")
-		.WithExports({ Export("Point"), Export("Copy"), Export("Inferred") });
-	ModuleExports exports(&declaration, "Facade.mmt", {}, {});
+	const ModuleDeclaration declaration = ModuleDeclaration("Facade", { Export("Point", 2, "Origin"), Export("Copy", 2, "Origin"), Export("Inferred") });
+	ModuleExports exports(declaration, "Facade.mmt", {}, {}, {});
 	const TypeRef integer = MarmotType::MakeLiteralType<MarmotType::IntegerType>();
 	exports.RecordInferredTypes({ { "Inferred", integer }, { "Hidden", integer } });
 	LoweredModule lowered(MarmotIRModule("Facade"));
-	MarmotResult::Result<PublishedModuleExports> published = std::move(exports).Publish(lowered, imports.Value(), {}, {});
+	MarmotResult::Result<PublishedModuleExports> published = std::move(exports).Publish(lowered, imports.Value(), {});
 	REQUIRE(published.HasValue());
 	CHECK(published->m_reexports == std::unordered_map<std::string, std::string>{ { "Point", "Origin" }, { "Copy", "Origin" } });
 	CHECK(published->m_export_metadata->m_type_signatures.at("Point") == point);
@@ -84,12 +70,12 @@ def Copy = fn<T>(value: T) -> T => value;
 
 TEST_CASE("Publication reports the first invalid export in source order", "[module][publication]")
 {
-	const ModuleDeclaration declaration = ModuleDeclaration("Facade", "Facade.mmt")
-		.WithExports({ Export("Zulu", 3), Export("Alpha", 4) });
-	ModuleExports exports(&declaration, "Facade.mmt", {}, {});
+	const ModuleDeclaration declaration = ModuleDeclaration("Facade", { Export("Zulu", 3), Export("Alpha", 4) });
+	ModuleExports exports(declaration, "Facade.mmt", {}, {}, {});
 	LoweredModule lowered(MarmotIRModule("Facade"));
 	const ModuleImports imports;
-	const MarmotResult::Result<PublishedModuleExports> published = std::move(exports).Publish(lowered, imports, {}, {});
+	const ModuleSourceFile source{ "Facade.mmt" };
+	const MarmotResult::Result<PublishedModuleExports> published = std::move(exports).Publish(lowered, imports, { &source, 1u });
 	REQUIRE_FALSE(published.HasValue());
 	CHECK(published.Error().m_code == CompilerErrorCode::ModuleMissingExportedSymbol);
 	REQUIRE(published.Error().m_location.HasValue());

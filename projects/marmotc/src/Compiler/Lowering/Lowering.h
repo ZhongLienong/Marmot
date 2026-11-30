@@ -130,16 +130,16 @@ private:
 	CompilerError Error(CompilerErrorCode code, std::string_view message, const Token& token) const;
 	CompilerError ResolutionError(const MethodResolutionError& error, const Token& token) const;
 
-	MarmotIRFunctionId NewFunction(std::string name, TypeRef return_type, const Specialization& specialization);
+	MarmotIRFunctionId NewFunction(std::string name, TypeRef return_type, const Specialization& specialization, std::string_view source_file = {});
 	TypeRef Substitute(const TypeRef& type, const GenericTypes::TypeEnvironment& types) const;
 
 	std::vector<CompilerError> ReserveTopLevelNames();
 	Emitted ReserveTopLevelName(MarmotStatement& statement);
-	Emitted ReserveFunction(const std::string& name, const TypeRef& closure_type);
+	Emitted ReserveFunction(const Token& name, const TypeRef& closure_type);
 	Emitted ReserveForeign(const MarmotStatement::ForeignDefinition& foreign);
 	// A foreign function's value is the name the VM looks it up by.
 	MarmotResult::Result<std::string> ForeignName(const MarmotStatement::ForeignDefinition& foreign);
-	void RegisterGeneric(const std::string& name, const FunctionParameters& params, const std::vector<TypeRef>& param_types, const std::vector<Token>& generic_params, const std::vector<MarmotType::ClassConstraint>& constraints, const TypeRef& return_type, std::unique_ptr<MarmotExpression>& body);
+	void RegisterGeneric(const Token& name, const FunctionParameters& params, const std::vector<TypeRef>& param_types, const std::vector<Token>& generic_params, const std::vector<MarmotType::ClassConstraint>& constraints, const TypeRef& return_type, std::unique_ptr<MarmotExpression>& body);
 	bool IsGenericMethod(const MarmotStatement::Instance& instance, const MarmotStatement::FunctionDefinition& method) const;
 	std::vector<LoweredExport> CollectExports() const;
 };

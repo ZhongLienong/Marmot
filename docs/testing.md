@@ -62,7 +62,7 @@ Regression tests:
     "severity": "warning",
     "stage": "StaticAnalyzer",
     "code": "UnusedLocal",
-    "file": "test/static_analyzer/success/unused_local_warning.mmt",
+    "file": "test/static_analyzer/success/unused_local_warning/unused_local_warning.mmt",
     "line": 4,
     "column": 4,
     "endLine": 4,
@@ -95,7 +95,7 @@ The helpers in `projects/marmotc/tests/support/` exist to keep new tests short a
 `CompileHelpers` in [`projects/marmotc/tests/support/CompileHelpers.h`](../projects/marmotc/tests/support/CompileHelpers.h):
 
 - `LexSnippet(source, file_name)` returns `std::expected<LexedSnippet, CompilerError>`
-- `ParseSnippet(source, file_name)` returns parsed statements, module declaration metadata, and collected `use` imports
+- `ParseSnippet(source, file_name)` returns parsed statements, module metadata, and collected `use` imports
 - `TypeCheckSnippet(source, file_name)` returns the typed program tree and warnings
 - `AnalyzeSnippet(source, file_name)` returns warnings and static-analyzer errors
 - `CompileSnippetWithReport(source, file_name)` returns the final `MarmotResult::CompiledProgramReportResult` from the driver boundary

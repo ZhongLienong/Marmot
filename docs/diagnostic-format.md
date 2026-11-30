@@ -4,10 +4,10 @@ Marmot currently emits machine-readable diagnostics through `--format json` on
 CLI commands such as:
 
 ```powershell
-marmotc.exe check src/Main.mmt --format json
-marmotc.exe build src/Main.mmt --format json
+marmotc.exe check src/Main --format json
+marmotc.exe build src/Main --format json
 marmotvm.exe run src/Main.mmc --format json
-marmot run src/Main.mmt --format json
+marmot run src/Main --format json
 ```
 
 ## Top-Level Envelope
@@ -63,7 +63,7 @@ Compiler diagnostics in `report.diagnostics`, `report.warnings`, and
   "stage": "StaticAnalyzer",
   "code": "UnusedLocal",
   "message": "Binding 'unused' is never read.",
-  "file": "test/static_analyzer/success/unused_local_warning.mmt",
+  "file": "test/static_analyzer/success/unused_local_warning/unused_local_warning.mmt",
   "line": 4,
   "column": 4,
   "endLine": 4,
@@ -178,8 +178,6 @@ Current `CompilerErrorCode` values:
 - `ModuleImportResolutionFailed`
 - `ModuleImportFileOpenFailed`
 - `ModuleCircularDependency`
-- `ModuleDeclarationMissing`
-- `ModuleDeclarationDuplicate`
 - `ModuleMissingExportedSymbol`
 - `TypeUndefinedName`
 - `TypeUnsatisfiedConstraint`
@@ -238,7 +236,7 @@ Current `CompilerWarningCode` values:
   "stage": "StaticAnalyzer",
   "code": "UnusedLocal",
   "message": "Binding 'unused' is never read.",
-  "file": "test/static_analyzer/success/unused_local_warning.mmt",
+  "file": "test/static_analyzer/success/unused_local_warning/unused_local_warning.mmt",
   "line": 4,
   "column": 4,
   "endLine": 4,
@@ -314,8 +312,6 @@ are emitted with the same shape as the full examples above.
 | `ModuleImportResolutionFailed` | `Module` | `Could not resolve import: Foo` |
 | `ModuleImportFileOpenFailed` | `Module` | `Could not open imported module file 'Foo.mmt'.` |
 | `ModuleCircularDependency` | `Module` | `Import cycle: A -> B -> A.` |
-| `ModuleDeclarationMissing` | `Module` | `File does not declare a 'module' statement.` |
-| `ModuleDeclarationDuplicate` | `Module` | `Duplicate 'module' declaration in file.` |
 | `ModuleMissingExportedSymbol` | `Module` | `Module 'A' does not export symbol 'foo'.` |
 | `TypeUndefinedName` | `TypeChecker` | `Undefined name 'frobnicate'.` |
 | `TypeUnsatisfiedConstraint` | `TypeChecker` | `Type Text does not satisfy constraint Add<Text, Int> - no matching instance found` |

@@ -7,25 +7,25 @@ plan, the compiler looks nothing up for itself: it reads no `project.marmot`,
 ```powershell
 marmotc check --plan plan.json --format json
 marmotc build --plan plan.json -o Main.mmc
-marmotc build --plan inputs.json test/smoke.mmt -o smoke.mmc
+marmotc build --plan inputs.json test/smoke -o smoke.mmc
 ```
 
-A plan with an entry replaces the source-file argument; passing both is an
-error. A plan without an entry gives only the inputs, and the source file given
+A plan with an entry replaces the module argument; passing both is an
+error. A plan without an entry gives only the inputs, and the module given
 with it is the entry: `marmot test` builds each test that way. `build` writes
 the `.mmc` beside the entry, or to `-o`; `marmotvm` runs it.
 
 The `marmot` tool writes the plan: it resolves a project and its dependencies,
-and the compiler only compiles. `marmot plan [file]` prints the plan it would
-use. Without a plan, `marmotc` finds named imports in the entry directory and `MARMOT_PATH`
-(see [Import Resolution](module-system.md#import-resolution)).
+and the compiler only compiles. `marmot plan [module]` prints the plan it would
+use. Without a plan, `marmotc` finds named imports in the entry directory's parent and `MARMOT_PATH`
+(see [Import Resolution](module-system.md#module-names-and-imports)).
 
 ## Format
 
 ```json
 {
   "version": 1,
-  "entry": "src/Main.mmt",
+  "entry": "src/Main",
   "search_paths": ["src", "packages/Image", "MarmotPrelude"],
   "native_libraries": [
     { "name": "marmot_image", "thread_safe": true, "checksum": "sha256:..." }
@@ -36,10 +36,9 @@ use. Without a plan, `marmotc` finds named imports in the entry directory and `M
 | Member | Required | Meaning |
 |---|---|---|
 | `version` | yes | Plan format version. This compiler reads `1`. |
-| `entry` | when the command has no source argument | The file to compile. `marmot test` uses a shared plan without an `entry` and passes each test file as a source argument. |
-| `search_paths` | no | Directories searched, in order, for named imports. Each must exist. |
-| `module_roots` | no | Object mapping a namespace to its source directory. For example, `{"App":"src"}` resolves `App.Helpers` to `src/Helpers.mmt`. |
-| `module_files` | no | Object mapping a full module name to an explicit `.mmt` path. It takes precedence for that name. |
+| `entry` | when the command has no source argument | The module directory to compile. `marmot test` passes each test module separately to a shared plan. |
+| `search_paths` | no | Source roots searched for named imports. Each must exist. |
+| `module_roots` | no | Object mapping a namespace to its source directory. For example, `{"App":"src"}` resolves `App.Helpers` to `src/Helpers/`. |
 | `native_libraries` | no | How the libraries that source names with `from "name"` may be used (below). |
 
 Each native library:
@@ -59,7 +58,7 @@ Relative paths are relative to the directory containing the plan file.
 The compiler checks the plan first. It names the offending member when a member
 is unknown, has the wrong type, or points to a missing search path. For example,
 `search_paths[1]: not a directory: ...` or `plan: unknown member "serach_paths"`.
-Give exactly one entry through the plan or the source-file argument.
+Give exactly one entry through the plan or the module argument.
 
 ## Native libraries
 

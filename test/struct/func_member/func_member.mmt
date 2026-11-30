@@ -1,0 +1,18 @@
+
+import { IO, }
+
+type FunStruct =
+{
+    num: Int,
+    no_op: fn(Int) -> Int,
+    inc: fn() -> Unit,
+    plus: fn(Int) -> Int,
+};
+
+type Fib =
+{
+    n: Int,
+    calc: fn(Int) -> Int
+};
+
+def s = FunStruct(0, fn(x: Int) -> Int => x, fn() -> Unit => (), fn(x: Int) -> Int => x + x);

@@ -1,6 +1,0 @@
-Compilation failed :(
-Parser Error at test/literal/failure/float_exponent.mmt:7
-  |
-7 | def small = 2.5 e - 3;
-  |                 ^ Expected ';' after name binding.
-  |

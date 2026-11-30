@@ -54,9 +54,9 @@ After all three are on your `PATH`, a basic workflow uses the tool:
 marmot init hello-world
 cd hello-world
 
-marmot check src/Main.mmt
+marmot check src/Main
 marmot fmt
-marmot run src/Main.mmt
+marmot run src/Main
 marmot test
 ```
 
@@ -68,14 +68,14 @@ Inside a project, `marmot fmt` formats the project's sources (`--check` only
 checks them), leaving installed packages, the prelude and `marmot_path`
 registries alone; `marmot fmt <file|dir>...` formats just those.
 
-Every `.mmt` source file must begin with an explicit `module` declaration. Short snippets below may omit it for brevity, but complete file examples include it.
+All `.mmt` source files directly in a directory share a module. The directory supplies the module name.
 
 ### Hello World
 This example assumes the file is one directory below the repository root.
 In an installed project, use `import { IO }`.
 
 ```marmot-test name=readme/hello_world path=.doc_examples/readme_hello_world.mmt
-module Main
+
 
 // Import the IO module
 import { IO }
@@ -261,8 +261,8 @@ type OptionBox<T> = Empty | Full(T) deriving (Map, Bind, Unwrap);
 `MyModule.mmt`:
 
 ```marmot
-module MyModule
-public export { add, multiply }
+
+export { add, multiply }
 
 def add = fn(a: Int, b: Int) -> Int => a + b;
 def multiply = fn(a: Int, b: Int) -> Int => a * b;
@@ -272,7 +272,7 @@ def internal = fn() -> Int => 100;  // Not exported
 `Main.mmt` in the same directory:
 
 ```marmot
-module Main
+
 import { MyModule }
 
 def result = MyModule::add(5, 3);
@@ -294,7 +294,7 @@ PackageName/
 `marmot install PackageName` adds the dependency to the manifest, resolves it,
 and vendors it into `packages/`. `marmot run` puts the package on the compiler's
 search path in its [build plan](docs/plan-file.md) and passes native library
-paths to the VM. The module's `public export` and `private export` blocks
+paths to the VM. The module's `export` lists
 control which symbols callers can use.
 
 Without a build plan, `marmotc` searches the entry file's directory and then

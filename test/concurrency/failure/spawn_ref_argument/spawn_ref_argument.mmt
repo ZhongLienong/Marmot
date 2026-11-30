@@ -1,0 +1,6 @@
+
+import { Concurrency }
+
+def Read = fn(cell: Ref<Int>) -> Int => *cell;
+
+Concurrency::Spawn(ref 10, Read);

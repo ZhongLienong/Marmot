@@ -35,7 +35,7 @@ namespace
 
 TEST_CASE("Generated parameters resolve by identity through checking and lowering", "[typechecker][generated-bindings]")
 {
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet("module GeneratedBindings\ndef choose = fn(left: Int, right: Text) -> Text => right;\n", "GeneratedBindings.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet("\ndef choose = fn(left: Int, right: Text) -> Text => right;\n", "GeneratedBindings.mmt");
 	if (!parsed.HasValue())
 	{
 		FAIL(parsed.Error().Rendered());
@@ -53,7 +53,7 @@ TEST_CASE("Generated parameters resolve by identity through checking and lowerin
 
 TEST_CASE("Generated pattern bindings use identities independent of source tokens", "[typechecker][generated-bindings]")
 {
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet("module GeneratedBindings\ndef choose = fn(input: (Int, Text)) -> Text => match input with case (left, right) => right;\n", "GeneratedBindings.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet("\ndef choose = fn(input: (Int, Text)) -> Text => match input with case (left, right) => right;\n", "GeneratedBindings.mmt");
 	if (!parsed.HasValue())
 	{
 		FAIL(parsed.Error().Rendered());

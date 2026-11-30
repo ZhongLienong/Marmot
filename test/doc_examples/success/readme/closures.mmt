@@ -1,5 +1,3 @@
-module ReadmeClosures
-
 def make_adder = fn(amount: Int) -> fn(Int) -> Int => fn(n: Int) -> Int => n + amount;
 
 def add_ten = make_adder(10);

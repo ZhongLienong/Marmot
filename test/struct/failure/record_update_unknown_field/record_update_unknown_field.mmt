@@ -1,0 +1,16 @@
+
+
+// An unknown field names both the field and the struct.
+
+type Point =
+{
+    x: Int,
+    y: Int
+};
+
+def p = Point(1, 2);
+
+def bad =
+{
+    p with z = 3
+};

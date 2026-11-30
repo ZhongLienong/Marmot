@@ -50,7 +50,12 @@ CompilationSchedule::CompilationSchedule(const BuildGraph& build_graph)
 			{
 				downstream = std::max(downstream, m_priorities.at(dependent));
 			}
-			m_priorities.emplace(file_path, downstream + std::max(size_t{ 1u }, static_cast<size_t>(build_graph.m_nodes.at(file_path).m_tokens.Size())));
+			size_t tokens = 0u;
+			for (const ModuleSourceFile& source : build_graph.m_nodes.at(file_path).m_sources)
+			{
+				tokens += static_cast<size_t>(source.m_tokens.Size());
+			}
+			m_priorities.emplace(file_path, downstream + std::max(size_t{ 1u }, tokens));
 		}
 	}
 }

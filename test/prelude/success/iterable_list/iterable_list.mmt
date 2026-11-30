@@ -1,0 +1,31 @@
+
+import { IO, Iterable, List, Option }
+
+use List.
+{
+    List,
+    ListIter,
+    ListIterNew
+}
+use Option.
+{
+    Option
+}
+
+def list: List<Int> = List::Cons(1, List::Cons(2, List::Cons(3, List::Nil())));
+
+def iter: ListIter<Int> = ListIterNew(list);
+
+def SumList = fn(state: ListIter<Int>, acc: Int) -> Int => match Iterable::Next(state) with
+    case Option::Some(step) =>
+{
+        def (value, rest) = step;
+        SumList(rest, acc + value)
+    }
+    case Option::None() => acc;
+
+def total = SumList(iter, 0);
+
+if total == 6
+then IO::PrintLine("iterable_list: PASS")
+else IO::PrintLine("iterable_list: FAIL");

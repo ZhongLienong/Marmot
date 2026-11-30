@@ -29,6 +29,7 @@ pub(super) fn execute(
     print_warnings(&warnings);
     let vm = toolchain::find_vm(options.marmotvm.as_deref(), compiler);
     plan.add_stdlib(&vm, compiler)?;
+    let module_directory = Path::new(plan.entry.as_deref().expect("an entry plan has an entry"));
 
     if kind == CommandKind::Plan {
         return match &options.output {
@@ -52,7 +53,7 @@ pub(super) fn execute(
         return run::run(&run::RunRequest {
             plan: &plan,
             plan_file: plan_file.path(),
-            entry: &entry,
+            entry: module_directory,
             compiler,
             vm: &vm,
             json: options.json,
@@ -82,7 +83,7 @@ pub(super) fn execute(
         let output = options
             .output
             .clone()
-            .unwrap_or_else(|| entry.with_extension(std::env::consts::EXE_EXTENSION));
+            .unwrap_or_else(|| module_directory.with_extension(std::env::consts::EXE_EXTENSION));
         return standalone::build(command, compiler, &vm, &plan, &output, options.json);
     }
     if let Some(output) = &options.output {

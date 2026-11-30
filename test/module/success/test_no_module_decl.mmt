@@ -1,7 +1,0 @@
-// Test: Module declaration is now required
-module TestNoModuleDecl
-public export { simple_add, main }
-
-def simple_add = fn(a: Int, b: Int) -> Int => a + b;
-
-def main = fn() -> Int => simple_add(10, 20);

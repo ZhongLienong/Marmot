@@ -1,11 +1,6 @@
-module Example
-
 def LocalHelper = fn(x: Int) -> Int => x + 1;
 
 import { IO }
-
-public export { LocalHelper }
-
+export { LocalHelper }
 use IO.{PrintLine}
-
 PrintLine((LocalHelper(41)) as Text);

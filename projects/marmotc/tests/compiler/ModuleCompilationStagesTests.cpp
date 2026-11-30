@@ -7,8 +7,8 @@ TEST_CASE("Backend failure keeps warnings and does not prevent checking a publis
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Dependency.mmt", R"(module Dependency
-public export { Value }
+		MarmotTest::TempProjectFile("Dependency/Dependency.mmt", R"(
+export { Value }
 foreign "TooManyArguments" Native: fn(Int, Int, Int, Int, Int) -> Int from "never_loaded";
 def Value = 1;
 def Work = fn() -> Int => {
@@ -17,7 +17,7 @@ def Work = fn() -> Int => {
 };
 Work();
 )"),
-		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
+		MarmotTest::TempProjectFile("Main/Main.mmt", R"(
 import { Dependency }
 def wrong: Bool = Dependency::Value;
 )")
@@ -26,7 +26,7 @@ def wrong: Bool = Dependency::Value;
 	for (size_t jobs : { 1u, 2u, 4u })
 	{
 		CAPTURE(jobs);
-		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs));
+		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main/Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs));
 		REQUIRE_FALSE(compiled.HasValue());
 		const MarmotResult::CompilerReport& report = compiled.Error().m_report;
 		INFO(report.Rendered());
@@ -47,14 +47,14 @@ TEST_CASE("Invalid exports keep analysis warnings and block importer checking", 
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Dependency.mmt", R"(module Dependency
-public export { Missing }
+		MarmotTest::TempProjectFile("Dependency/Dependency.mmt", R"(
+export { Missing }
 def Work = fn() -> Int => {
     def unused = 0;
     1
 };
 )"),
-		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
+		MarmotTest::TempProjectFile("Main/Main.mmt", R"(
 import { Dependency }
 def wrong: Bool = 1;
 )")
@@ -62,7 +62,7 @@ def wrong: Bool = 1;
 	for (size_t jobs : { 1u, 4u })
 	{
 		CAPTURE(jobs);
-		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs));
+		const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main/Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs));
 		REQUIRE_FALSE(compiled.HasValue());
 		const MarmotResult::CompilerReport& report = compiled.Error().m_report;
 		INFO(report.Rendered());

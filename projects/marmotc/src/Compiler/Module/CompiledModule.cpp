@@ -19,11 +19,6 @@ const std::filesystem::path& CompiledModule::FilePath() const
 	return m_export_metadata->m_file_path;
 }
 
-const CompiledModule::SymbolTable& CompiledModule::Symbols() const
-{
-	return m_export_metadata->m_symbols;
-}
-
 const std::vector<CompilerWarning>& CompiledModule::Warnings() const
 {
 	return m_warnings;

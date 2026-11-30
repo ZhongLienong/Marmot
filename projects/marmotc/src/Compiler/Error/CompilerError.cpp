@@ -51,10 +51,6 @@ std::string_view CompilerErrorCodeName(CompilerErrorCode code)
 		return "ModuleImportFileOpenFailed";
 	case CompilerErrorCode::ModuleCircularDependency:
 		return "ModuleCircularDependency";
-	case CompilerErrorCode::ModuleDeclarationMissing:
-		return "ModuleDeclarationMissing";
-	case CompilerErrorCode::ModuleDeclarationDuplicate:
-		return "ModuleDeclarationDuplicate";
 	case CompilerErrorCode::ModuleMissingExportedSymbol:
 		return "ModuleMissingExportedSymbol";
 	case CompilerErrorCode::TypeUndefinedName:

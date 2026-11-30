@@ -44,11 +44,11 @@ IO::PrintLine("join: " ++ Describe(r));
 TEST_CASE("Joining a cancelled spinning worker yields a cancellation error value", "[runtime][worker][cancel]")
 {
 	const MarmotTest::TempDir temp_dir("marmot-worker-cancel");
-	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelJoin.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelJoin" / "WorkerCancelJoin.mmt";
 
 	const std::string source_code = std::format
 	(
-		R"(module WorkerCancelJoin
+		R"(
 {}
 def SpinFrom = fn(i: Int) -> Int => SpinFrom(i + 1);
 def Spin = fn(dummy: Int) -> Int => SpinFrom(0);
@@ -75,11 +75,11 @@ def r = Concurrency::Join(w);
 TEST_CASE("Joining a cancelled tail-recursive worker yields a cancellation error value", "[runtime][worker][cancel]")
 {
 	const MarmotTest::TempDir temp_dir("marmot-worker-cancel-tail");
-	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelTailJoin.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelTailJoin" / "WorkerCancelTailJoin.mmt";
 
 	const std::string source_code = std::format
 	(
-		R"(module WorkerCancelTailJoin
+		R"(
 {}
 def SpinTail = fn(i: Int) -> Int => SpinTail(i + 1);
 def w = Concurrency::Spawn(0, SpinTail);
@@ -103,13 +103,13 @@ def r = Concurrency::Join(w);
 TEST_CASE("Joining a cancelled worker reports cancellation, not a generic failure", "[runtime][worker][cancel]")
 {
 	const MarmotTest::TempDir temp_dir("marmot-worker-cancel-code");
-	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelCode.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelCode" / "WorkerCancelCode.mmt";
 
 	// The worker's WorkerCancelled code must map to WorkerError::Cancelled, not be
 	// flattened into Failed with some internal message.
 	const std::string source_code = std::format
 	(
-		R"(module WorkerCancelCode
+		R"(
 {}
 def SpinFrom = fn(i: Int) -> Int => SpinFrom(i + 1);
 def Spin = fn(_dummy: Int) -> Int => SpinFrom(0);
@@ -136,11 +136,11 @@ def r = Concurrency::Join(w);
 TEST_CASE("Cancelling a worker blocked in a sleep wakes it promptly", "[runtime][worker][cancel]")
 {
 	const MarmotTest::TempDir temp_dir("marmot-worker-cancel-sleep");
-	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelSleep.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "WorkerCancelSleep" / "WorkerCancelSleep.mmt";
 
 	const std::string source_code = std::format
 	(
-		R"(module WorkerCancelSleep
+		R"(
 {}
 def SleepLong = fn(_dummy: Int) -> Int => {{
     System::Sleep(30000);

@@ -58,8 +58,6 @@ Current `CompilerErrorCode` values:
 - `ModuleImportResolutionFailed`
 - `ModuleImportFileOpenFailed`
 - `ModuleCircularDependency`
-- `ModuleDeclarationMissing`
-- `ModuleDeclarationDuplicate`
 - `ModuleMissingExportedSymbol`
 - `TypeUndefinedName`
 - `TypeUnsatisfiedConstraint`

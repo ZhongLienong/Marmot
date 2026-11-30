@@ -5,6 +5,8 @@
 
 namespace MarmotTest
 {
+	std::string SnippetPath(std::string file_name);
+
 	class SourceFixture
 	{
 	private:

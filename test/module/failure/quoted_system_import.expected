@@ -1,7 +1,0 @@
-Compilation failed :(
-Module Error at test/module/failure/quoted_system_import.mmt:2
-  |
-2 | import { "<IO>" }
-  |          ^^^^^^ Expected a module name.
-  |
-  | Use 'import { IO }' to import a module by name.

@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/module/failure/folder_initialization/B.mmt:1
+  |
+1 | def second = 2
+  | ^^^ Module initialization must be in one file. The first initializer is in 'test/module/failure/folder_initialization/A.mmt':1.
+  |

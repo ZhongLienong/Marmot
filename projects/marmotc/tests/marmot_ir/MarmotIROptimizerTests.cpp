@@ -57,7 +57,7 @@ namespace
 
 TEST_CASE("Sccp folds constants, branches on them and reads a global defined by one", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SccpPass, DeadCodeEliminationPass>(R"(module Folding
+	const MarmotIRModule module = Optimize<SccpPass, DeadCodeEliminationPass>(R"(
 def limit = 4 * 25;
 def Scale = fn(x: Int) -> Int => {
 	def factor = limit / 10;
@@ -76,7 +76,7 @@ bb0(x: Int):
 
 TEST_CASE("Sccp follows dependencies between globals in the same module", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SccpPass, DeadCodeEliminationPass>(R"(module GlobalChain
+	const MarmotIRModule module = Optimize<SccpPass, DeadCodeEliminationPass>(R"(
 def first = 2;
 def second = first + 3;
 def third = second * 2;
@@ -94,7 +94,7 @@ bb0(x: Int):
 
 TEST_CASE("The optimizer revisits known closures and constants exposed by earlier rewrites", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<>(R"(module Revisit
+	const MarmotIRModule module = Optimize<>(R"(
 def Apply = fn(f: fn(Int) -> Int, x: Int) -> Int => f(x);
 def HigherOrder = fn(x: Int) -> Int => Apply(fn(y: Int) -> Int => y + 1, x);
 def Cascade = fn(x: Int) -> Int => ((x * 0) + 5) * 2;
@@ -115,7 +115,7 @@ Cascade(3);
 
 TEST_CASE("DeadCodeElimination drops unused values and joins the blocks a constant branch leaves", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<DeadCodeEliminationPass>(R"(module Dead
+	const MarmotIRModule module = Optimize<DeadCodeEliminationPass>(R"(
 def Pick = fn(x: Int) -> Int => {
 	def unused = x * 2;
 	def pair = (x, unused);
@@ -134,7 +134,7 @@ bb0(x: Int):
 
 TEST_CASE("DeadCodeElimination preserves faults while compacting instruction definitions", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<DeadCodeEliminationPass>(R"(module Faults
+	const MarmotIRModule module = Optimize<DeadCodeEliminationPass>(R"(
 def Bad = fn(x: Int) -> Int => {
 	def unused = x + 1;
 	def zero = 0;
@@ -159,7 +159,7 @@ bb0(x: Int):
 
 TEST_CASE("DeadCodeElimination drops the test an exhaustive match leaves for its last arm", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<DeadCodeEliminationPass>(R"(module Exhaustive
+	const MarmotIRModule module = Optimize<DeadCodeEliminationPass>(R"(
 type Opt = None | Some(Int);
 def Get = fn(o: Opt) -> Int => match o with
 	case Opt::Some(v) => v
@@ -167,8 +167,8 @@ def Get = fn(o: Opt) -> Int => match o with
 Get(Opt::Some(3));
 )");
 
-	CHECK(PrintFunction(module, "Get") == R"(fn Get(Exhaustive::Opt) -> Int
-bb0(o: Exhaustive::Opt):
+	CHECK(PrintFunction(module, "Get") == R"(fn Get(Test::Opt) -> Int
+bb0(o: Test::Opt):
   %1: Int = GetTag o
   %2: Int = Const 1
   %3: Bool = EqInt %1, %2
@@ -184,7 +184,7 @@ bb2:
 
 TEST_CASE("SelfTailCall turns a tail call of the function itself into a loop", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SelfTailCallPass>(R"(module Countdown
+	const MarmotIRModule module = Optimize<SelfTailCallPass>(R"(
 def Count = fn(n: Int, total: Int) -> Int => if n == 0 then total else Count(n - 1, total + n);
 Count(3, 0);
 )");
@@ -208,7 +208,7 @@ bb3:
 
 TEST_CASE("ClosureConversion passes a local function's captures as parameters once its closure is only called", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SelfTailCallPass, ClosureConversionPass, DeadCodeEliminationPass>(R"(module Lift
+	const MarmotIRModule module = Optimize<SelfTailCallPass, ClosureConversionPass, DeadCodeEliminationPass>(R"(
 def Sum = fn(n: Int) -> Int => {
 	def Go = fn(i: Int, total: Int) -> Int => if i > n then total else Go(i + 1, total + i);
 	Go(1, 0)
@@ -240,7 +240,7 @@ bb3:
 
 TEST_CASE("Contification makes a local function only ever tail called blocks of its caller", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SelfTailCallPass, ClosureConversionPass, ContificationPass, DeadCodeEliminationPass>(R"(module Contify
+	const MarmotIRModule module = Optimize<SelfTailCallPass, ClosureConversionPass, ContificationPass, DeadCodeEliminationPass>(R"(
 def Sum = fn(n: Int) -> Int => {
 	def Go = fn(i: Int, total: Int) -> Int => if i > n then total else Go(i + 1, total + i);
 	if n < 0 then Go(0, 0) else Go(1, 0)
@@ -276,7 +276,7 @@ bb5:
 
 TEST_CASE("Inlining copies a small callee into its caller", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<InliningPass, DeadCodeEliminationPass>(R"(module Inline
+	const MarmotIRModule module = Optimize<InliningPass, DeadCodeEliminationPass>(R"(
 def Square = fn(x: Int) -> Int => x * x;
 def Area = fn(w: Int) -> Int => Square(w) + 1;
 Area(3);
@@ -293,7 +293,7 @@ bb0(w: Int):
 
 TEST_CASE("Inlining keeps a call in tail position a tail call", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<InliningPass, DeadCodeEliminationPass>(R"(module TailInline
+	const MarmotIRModule module = Optimize<InliningPass, DeadCodeEliminationPass>(R"(
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 def Report = fn(x: Int) -> Int => { Print(x as Text); x };
 def Double = fn(x: Int) -> Int => Report(x * 2);
@@ -323,7 +323,7 @@ bb0(x.0: Int):
 
 TEST_CASE("Inlining leaves a callee that can fail where a stack trace would show it", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<InliningPass, DeadCodeEliminationPass>(R"(module Traced
+	const MarmotIRModule module = Optimize<InliningPass, DeadCodeEliminationPass>(R"(
 def Divide = fn(total: Int, parts: Int) -> Int => total / parts;
 def Halve = fn(total: Int) -> Int => total / 2;
 def Use = fn(x: Int) -> Int => Divide(x, x) + Halve(x);
@@ -342,7 +342,7 @@ bb0(x: Int):
 
 TEST_CASE("StrengthReduction applies only identities that hold for every value", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<StrengthReductionPass, DeadCodeEliminationPass>(R"(module Reduce
+	const MarmotIRModule module = Optimize<StrengthReductionPass, DeadCodeEliminationPass>(R"(
 def Ints = fn(x: Int) -> Int => ((x * 8) + (x * 1)) + (0 - x);
 def Floats = fn(y: Float) -> Float => ((y * 1.0) - 0.0) + ((y + 0.0) * 0.0);
 Ints(3) + (Floats(2.0) as Int);
@@ -370,7 +370,7 @@ bb0(y: Float):
 
 TEST_CASE("StrengthReduction applies identities to Byte and Word at their own widths", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SccpPass, StrengthReductionPass, DeadCodeEliminationPass>(R"(module UnsignedIdentities
+	const MarmotIRModule module = Optimize<SccpPass, StrengthReductionPass, DeadCodeEliminationPass>(R"(
 def Bytes = fn(x: Byte) -> Byte => ((x + 0x00) * 0x01) & 0xFF;
 def Words = fn(x: Word) -> Word => ((x + (0 as Word)) * (1 as Word)) & 0xFFFFFFFFFFFFFFFF;
 def ZeroByte = fn(x: Byte) -> Byte => x - x;
@@ -389,7 +389,7 @@ ZeroWord(0xFFFFFFFFFFFFFFFF);
 
 TEST_CASE("ScalarReplacement reads the parts of a struct made in the same function from what made it", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<ScalarReplacementPass, DeadCodeEliminationPass>(R"(module Scalars
+	const MarmotIRModule module = Optimize<ScalarReplacementPass, DeadCodeEliminationPass>(R"(
 type Point = { x : Int, y : Int };
 def SumOf = fn(a: Int) -> Int => {
 	def p = Point(a, a + 1);
@@ -409,7 +409,7 @@ bb0(a: Int):
 
 TEST_CASE("KnownConstructorThreading sends a union made for a match straight to the arm its tag picks", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<KnownConstructorThreadingPass, DeadCodeEliminationPass, ScalarReplacementPass, DeadCodeEliminationPass>(R"(module Thread
+	const MarmotIRModule module = Optimize<KnownConstructorThreadingPass, DeadCodeEliminationPass, ScalarReplacementPass, DeadCodeEliminationPass>(R"(
 type Opt = None | Some(Int);
 def Pick = fn(n: Int) -> Int => {
 	def o = if n > 0 then Opt::Some(n) else Opt::None();
@@ -437,7 +437,7 @@ bb2:
 
 TEST_CASE("KnownConstructorThreading leaves a union read after the match is done with it", "[marmot_ir][optimizer]")
 {
-	constexpr std::string_view source = R"(module Escape
+	constexpr std::string_view source = R"(
 type Opt = None | Some(Int);
 def Weigh = fn(o: Opt) -> Int => match o with
 	case Opt::Some(v) => v
@@ -459,7 +459,7 @@ Pick(3);
 
 TEST_CASE("KnownConstructorThreading leaves a block that does more than look", "[marmot_ir][optimizer]")
 {
-	constexpr std::string_view source = R"(module Effect
+	constexpr std::string_view source = R"(
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 type Opt = None | Some(Int);
 def Pick = fn(n: Int) -> Int => {
@@ -477,7 +477,7 @@ Pick(3);
 
 TEST_CASE("KnownConstructorThreading threads only the edge whose union it knows", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<KnownConstructorThreadingPass, DeadCodeEliminationPass>(R"(module Mixed
+	const MarmotIRModule module = Optimize<KnownConstructorThreadingPass, DeadCodeEliminationPass>(R"(
 type Opt = None | Some(Int);
 def Make = fn(n: Int) -> Opt => if n == 0 then Opt::None() else Opt::Some(n);
 def Pick = fn(n: Int) -> Int => {
@@ -495,15 +495,15 @@ bb0(n: Int):
   %2: Bool = GtInt n, %1
   branch %2, bb1, bb2
 bb1:
-  %3: Mixed::Opt = MakeUnion tag 1, n  !alloc
+  %3: Test::Opt = MakeUnion tag 1, n  !alloc
   jump bb3(%3)
 bb2:
-  %4: Mixed::Opt = Call Make, n  !call
+  %4: Test::Opt = Call Make, n  !call
   %6: Int = GetTag %4
   %7: Int = Const 1
   %8: Bool = EqInt %6, %7
   branch %8, bb3(%4), bb4
-bb3(%19: Mixed::Opt):
+bb3(%19: Test::Opt):
   %9: Int = UnionField tag 1 #0, %19
   %10: Int = Const 1
   %11: Int = AddInt %9, %10
@@ -516,7 +516,7 @@ bb4:
 
 TEST_CASE("ParameterUnboxing carries a loop's struct as its members", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SelfTailCallPass, InliningPass, DeadCodeEliminationPass, ParameterUnboxingPass, DeadCodeEliminationPass>(R"(module Unbox
+	const MarmotIRModule module = Optimize<SelfTailCallPass, InliningPass, DeadCodeEliminationPass, ParameterUnboxingPass, DeadCodeEliminationPass>(R"(
 type Cursor = { at: Int, total: Int };
 def Walk = fn(c: Cursor, n: Int) -> Int => if c.at == n then c.total else Walk(Cursor(c.at + 1, c.total + c.at), n);
 def Sum = fn(n: Int) -> Int => Walk(Cursor(0, 0), n);
@@ -543,7 +543,7 @@ bb3:
 
 TEST_CASE("ParameterUnboxing leaves a struct the loop passes on whole", "[marmot_ir][optimizer]")
 {
-	constexpr std::string_view source = R"(module Escape
+	constexpr std::string_view source = R"(
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 type Cursor = { at: Int, total: Int };
 def Report = fn(c: Cursor) -> Unit => Print(c.at as Text);
@@ -560,7 +560,7 @@ Sum(4);
 
 TEST_CASE("ParameterUnboxing leaves a struct that one edge passes without making it", "[marmot_ir][optimizer]")
 {
-	constexpr std::string_view source = R"(module Mixed
+	constexpr std::string_view source = R"(
 type Cursor = { at: Int, total: Int };
 def Walk = fn(c: Cursor, n: Int) -> Int => if c.at == n then c.total else Walk(Cursor(c.at + 1, c.total + c.at), n);
 Walk(Cursor(0, 0), 4);
@@ -571,7 +571,7 @@ Walk(Cursor(0, 0), 4);
 
 TEST_CASE("GlobalValueNumbering computes a value once where a dominating instruction already has", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(module Numbering
+	const MarmotIRModule module = Optimize<GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(
 def Twice = fn(a: Int, b: Int) -> Int => if a > 0 then (a * b) + (b * a) else a * b;
 Twice(3, 4);
 )");
@@ -593,7 +593,7 @@ bb2:
 
 TEST_CASE("GlobalValueNumbering shares scalar literals when numbering their users", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(module Literals
+	const MarmotIRModule module = Optimize<GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(
 def Twice = fn(x: Int) -> Int => (x + 1) + (x + 1);
 Twice(3);
 )");
@@ -609,7 +609,7 @@ bb0(x: Int):
 
 TEST_CASE("GlobalValueNumbering follows a branch's truth only within its dominated path", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(module BranchFacts
+	const MarmotIRModule module = Optimize<GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(
 def Both = fn(x: Int) -> Int =>
 	if x == 0 then (if x == 0 then 10 else 20) else (if x == 0 then 30 else 40);
 def Nested = fn(x: Int, choose: Bool) -> Int =>
@@ -669,7 +669,7 @@ TEST_CASE("GlobalValueNumbering does not assume a condition when both branch edg
 
 TEST_CASE("GlobalValueNumbering canonicalizes unsigned commutative operations", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<GlobalValueNumberingPass>(R"(module UnsignedNumbering
+	const MarmotIRModule module = Optimize<GlobalValueNumberingPass>(R"(
 def Bytes = fn(x: Byte, y: Byte) -> Byte => (x + y) ^ (y + x);
 def Words = fn(x: Word, y: Word) -> Word => (x * y) ^ (y * x);
 Bytes(0x01, 0x02);
@@ -686,7 +686,7 @@ Words(1 as Word, 2 as Word);
 
 TEST_CASE("GlobalValueNumbering removes a fault only after the same computation dominates it", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<GlobalValueNumberingPass>(R"(module FaultNumbering
+	const MarmotIRModule module = Optimize<GlobalValueNumberingPass>(R"(
 def Twice = fn(x: Int, y: Int) -> Int => (x / y) + (x / y);
 def Either = fn(x: Int, y: Int, choose: Bool) -> Int => if choose then x / y else x / y;
 Twice(3, 2);
@@ -707,7 +707,7 @@ bb0(x: Int, y: Int):
 
 TEST_CASE("GlobalValueNumbering preserves distinct float zeros and text allocations", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SccpPass, GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(module Identities
+	const MarmotIRModule module = Optimize<SccpPass, GlobalValueNumberingPass, DeadCodeEliminationPass>(R"(
 def Zeros = fn(x: Float) -> (Float, Float) => (x * 0.0, x * (0.0 * -1.0));
 def Texts = fn() -> (Text, Text) => ("same", "same");
 Zeros(2.0);
@@ -751,7 +751,7 @@ TEST_CASE("GlobalValueNumbering compares NaN constants by their payload bits", "
 
 TEST_CASE("LoopInvariantCodeMotion moves what a loop does not change to before the loop", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SelfTailCallPass, DeadCodeEliminationPass, LoopInvariantCodeMotionPass>(R"(module Hoist
+	const MarmotIRModule module = Optimize<SelfTailCallPass, DeadCodeEliminationPass, LoopInvariantCodeMotionPass>(R"(
 def Count = fn(n: Int, k: Int, total: Int) -> Int => if n == 0 then total else Count(n - 1, k, total + (k * k));
 Count(3, 2, 0);
 )");
@@ -776,7 +776,7 @@ bb3:
 
 TEST_CASE("LoopInvariantCodeMotion hoists proven non-faulting division and leaves a variable divisor", "[marmot_ir][optimizer]")
 {
-	const MarmotIRModule module = Optimize<SelfTailCallPass, DeadCodeEliminationPass, SccpPass, LoopInvariantCodeMotionPass>(R"(module SafeHoist
+	const MarmotIRModule module = Optimize<SelfTailCallPass, DeadCodeEliminationPass, SccpPass, LoopInvariantCodeMotionPass>(R"(
 def Safe = fn(n: Int, x: Int, sum: Int) -> Int => if n <= 0 then sum else Safe(n - 1, x, sum + (x / 3));
 def MayFail = fn(n: Int, x: Int, d: Int, sum: Int) -> Int => if n <= 0 then sum else MayFail(n - 1, x, d, sum + (x / d));
 Safe(3, 12, 0);
@@ -793,7 +793,7 @@ MayFail(0, 12, 0, 0);
 
 TEST_CASE("The optimizer rejects invalid MarmotIR even with no passes", "[marmot_ir][optimizer][verification]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics("module Broken\ndef value = 1;\n");
+	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics("\ndef value = 1;\n");
 	REQUIRE(lowered.HasValue());
 	Break(lowered->m_module);
 	const MarmotCompiler::Expected<void, MarmotIROptimizationFailure> optimized = MarmotIROptimizer(std::vector<MarmotIRPass>{}).Optimize(lowered->m_module);
@@ -803,7 +803,7 @@ TEST_CASE("The optimizer rejects invalid MarmotIR even with no passes", "[marmot
 
 TEST_CASE("The optimizer verifies at the build profile's checkpoint", "[marmot_ir][optimizer][verification]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics("module Broken\ndef value = 1;\n");
+	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics("\ndef value = 1;\n");
 	REQUIRE(lowered.HasValue());
 	Break(lowered->m_module);
 	const MarmotIRPass mark{ "Mark", [](MarmotIRModule& module)
@@ -814,7 +814,7 @@ TEST_CASE("The optimizer verifies at the build profile's checkpoint", "[marmot_i
 	const MarmotCompiler::Expected<void, MarmotIROptimizationFailure> optimized = MarmotIROptimizer(std::vector<MarmotIRPass>{ mark }).Optimize(lowered->m_module);
 	REQUIRE_FALSE(optimized.HasValue());
 #if MARMOT_DEBUG_INFO
-	CHECK(lowered->m_module.m_name == "Broken");
+	CHECK(lowered->m_module.m_name == "Test");
 	CHECK(optimized.Error().m_producer == "Lowering");
 #else
 	CHECK(lowered->m_module.m_name == "PassRan");
@@ -824,7 +824,7 @@ TEST_CASE("The optimizer verifies at the build profile's checkpoint", "[marmot_i
 
 TEST_CASE("The optimizer rejects IR broken by a pass", "[marmot_ir][optimizer][verification]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics("module Broken\ndef value = 1;\n");
+	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics("\ndef value = 1;\n");
 	REQUIRE(lowered.HasValue());
 	const MarmotCompiler::Expected<void, MarmotIROptimizationFailure> optimized = MarmotIROptimizer(std::vector<MarmotIRPass>{ DeadCodeEliminationPass, MarmotIRPass{ "Breaking", &Break } }).Optimize(lowered->m_module);
 	REQUIRE_FALSE(optimized.HasValue());

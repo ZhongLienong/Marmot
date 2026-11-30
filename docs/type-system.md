@@ -4,7 +4,7 @@ Marmot's type system is nominal. The checker unifies types and uses any
 expected type to guide inference. Polymorphic definitions declare their
 type parameters explicitly.
 
-Unless a snippet explicitly shows a full file, the examples below focus on the type-system surface only. Complete `.mmt` source files still need an explicit `module` declaration.
+Unless a snippet shows a full file, the examples below focus on the type-system surface. A source file belongs to the module defined by its directory.
 
 ## Overview
 

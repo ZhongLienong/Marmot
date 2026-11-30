@@ -1,0 +1,20 @@
+
+import { IO }
+
+def tiny: Float = 1e-6;
+
+def huge: Float = 1e+300;
+
+def scale = 2E3;
+
+def fraction = -2.5e-3;
+
+IO::PrintLine(tiny as Text);
+IO::PrintLine(huge as Text);
+IO::PrintLine(scale as Text);
+IO::PrintLine(fraction as Text);
+
+def matched = match fraction with
+    case -2.5E-3 => true
+    case _ => false;
+IO::PrintLine(matched as Text);

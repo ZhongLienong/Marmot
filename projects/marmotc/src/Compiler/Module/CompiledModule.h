@@ -12,7 +12,6 @@
 
 struct CompiledModule
 {
-	using SymbolTable = ModuleExportMetadata::SymbolTable;
 
 	explicit CompiledModule(std::shared_ptr<const ModuleExportMetadata> metadata);
 
@@ -25,7 +24,6 @@ struct CompiledModule
 
 	[[nodiscard]] const std::filesystem::path& FilePath() const;
 
-	[[nodiscard]] const SymbolTable& Symbols() const;
 
 	[[nodiscard]] const std::vector<CompilerWarning>& Warnings() const;
 

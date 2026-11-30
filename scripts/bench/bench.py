@@ -34,10 +34,10 @@ from lib.presets import BuildTree, add_build_arguments
 from lib.program import checkout_build_plan, vm_beside
 
 WORKLOADS = [
-    ROOT / "benchmarks" / "all.mmt",
-    ROOT / "benchmarks" / "perf_sort_100k.mmt",
-    ROOT / "benchmarks" / "perf_text_midsize.mmt",
-    ROOT / "benchmarks" / "gc_churn.mmt",
+    ROOT / "benchmarks" / "all" / "all.mmt",
+    ROOT / "benchmarks" / "perf_sort_100k" / "perf_sort_100k.mmt",
+    ROOT / "benchmarks" / "perf_text_midsize" / "perf_text_midsize.mmt",
+    ROOT / "benchmarks" / "gc_churn" / "gc_churn.mmt",
 ]
 
 RESULT_PATTERN = re.compile(r"^(.*?)(?: benchmark)? took (\d+(?:\.\d+)?) milliseconds", re.MULTILINE)
@@ -50,7 +50,7 @@ def every_workload() -> list[Path]:
     def prints_timing(path: Path) -> bool:
         source = path.read_text(encoding="utf-8")
         return "milliseconds" in source or '" ms"' in source
-    return sorted(path for path in (ROOT / "benchmarks").glob("*.mmt") if prints_timing(path))
+    return sorted(path for path in (ROOT / "benchmarks").glob("*/*.mmt") if prints_timing(path))
 
 
 def run_workload(exe: Path, workload: Path, prefix: bool) -> dict[str, float]:

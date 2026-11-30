@@ -1,0 +1,33 @@
+
+export { Show, Boxed, MakeBoxedInt, MakeBoxedText, MakeNested }
+
+class Show<T>
+{
+    show: fn(value: T) -> Text;
+};
+
+type Boxed<T> =
+{
+    item: T
+};
+
+instance Show<Int>
+{
+    def show = fn(value: Int) -> Text => "Int(" ++ (value as Text) ++ ")";
+};
+
+instance Show<Text>
+{
+    def show = fn(value: Text) -> Text => "Text(" ++ value ++ ")";
+};
+
+instance Show<Boxed<T>> where Show<T>
+{
+    def show = fn(value: Boxed<T>) -> Text => "Boxed(" ++ Show::show(value.item) ++ ")";
+};
+
+def MakeBoxedInt = fn(n: Int) -> Boxed<Int> => Boxed(n);
+
+def MakeBoxedText = fn(t: Text) -> Boxed<Text> => Boxed(t);
+
+def MakeNested = fn(n: Int) -> Boxed<Boxed<Int>> => Boxed(Boxed(n));

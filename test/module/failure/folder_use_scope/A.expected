@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/module/failure/folder_use_scope/B.mmt:3
+  |
+3 | PrintLine("Only A brought PrintLine into scope")
+  | ^^^^^^^^^ 'PrintLine' is not in scope. It is exported by 'IO': write 'IO::PrintLine', or bring it into scope with 'use IO.{PrintLine}'.
+  |

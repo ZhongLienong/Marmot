@@ -1,6 +1,0 @@
-Compilation failed :(
-Module Error at test/module/failure/import_nonexistent_system.mmt:4
-  |
-4 | import { NonExistent.Module }
-  |          ^^^^^^^^^^^^^^^^^^ Could not resolve import: NonExistent.Module
-  |

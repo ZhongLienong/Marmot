@@ -96,8 +96,8 @@ namespace
 		if (command_name == "check")
 		{
 			return
-				"Usage: marmotc check (<file> | --plan <plan.json>) [--format json]\n"
-				"Type-check a Marmot source file without executing it.\n"
+				"Usage: marmotc check (<module> | --plan <plan.json>) [--format json]\n"
+				"Type-check a Marmot module. Give its directory or a .mmt file inside it.\n"
 				"With --plan, check the plan's entry from exactly the plan's inputs.\n\n"
 				"Options: --emit-ast (checked AST), --emit-ir (optimized IR).\n"
 				"         --jobs N (maximum workers; default: hardware concurrency).\n"
@@ -107,18 +107,19 @@ namespace
 #endif
 
 				"Examples:\n"
-				"  marmotc check src/Main.mmt\n"
-				"  marmotc check src/Main.mmt --format json\n"
+				"  marmotc check src/Main\n"
+				"  marmotc check src/Main --format json\n"
 				"  marmotc check --plan build/plan.json\n";
 		}
 
 		if (command_name == "build")
 		{
 			return
-				"Usage: marmotc build (<file> | --plan <plan.json>) [-o <file.mmc>] [--deps <file>]\n"
+				"Usage: marmotc build (<module> | --plan <plan.json>) [-o <file.mmc>] [--deps <file>]\n"
 				"                     [--embed-sources] [--quiet] [--format json]\n"
-				"Compile a Marmot source file to a .mmc program, which marmotvm runs.\n"
-				"The .mmc goes beside the source file, or to -o.\n"
+				"Compile a Marmot module to a .mmc program, which marmotvm runs.\n"
+				"Give the module directory or a .mmt file inside it. The .mmc goes\n"
+				"beside the given path, or to -o.\n"
 				"With --embed-sources, embed source file content in the artifact for\n"
 				"richer runtime error reporting without the original .mmt on disk.\n"
 				"With --plan, build the plan's entry from exactly the plan's inputs.\n"
@@ -133,10 +134,10 @@ namespace
 #endif
 
 				"Examples:\n"
-				"  marmotc build src/Main.mmt\n"
-				"  marmotc build src/Main.mmt -o target/Main.mmc\n"
-				"  marmotc build src/Main.mmt --embed-sources\n"
-				"  marmotc build src/Main.mmt --format json\n"
+				"  marmotc build src/Main\n"
+				"  marmotc build src/Main -o target/Main.mmc\n"
+				"  marmotc build src/Main --embed-sources\n"
+				"  marmotc build src/Main --format json\n"
 				"  marmotc build --plan build/plan.json\n";
 		}
 
@@ -172,7 +173,7 @@ namespace
 			"Commands:\n"
 			"  check    Type-check a source file without executing it\n"
 			"  analyze  Analyze editor buffers and report diagnostics as JSON\n"
-			"  build    Compile a source file to a .mmc program\n"
+			"  build    Compile a module to a .mmc program\n"
 			"  fmt      Format one file or a directory of .mmt files\n"
 			"  help     Show general or per-command help\n\n"
 			"Global flags:\n"
@@ -181,7 +182,7 @@ namespace
 			"Examples:\n"
 			"  marmotc fmt src -w\n"
 			"  marmotc check src/Main.mmt --format json\n"
-			"  marmotc build src/Main.mmt -o target/Main.mmc\n"
+			"  marmotc build src/Main -o target/Main.mmc\n"
 			"  marmotvm run target/Main.mmc\n\n"
 			"marmotc compiles what it is given: a file, with named imports found through\n"
 			"MARMOT_PATH, or a build plan. It never runs a program: marmotvm runs what it\n"

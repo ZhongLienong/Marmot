@@ -1,0 +1,17 @@
+[
+  {
+    "source": "marmot",
+    "severity": "warning",
+    "stage": "StaticAnalyzer",
+    "code": "UnusedLocal",
+    "message": "Binding 'ignored' is never read.",
+    "file": "test/static_analyzer/success/unused_local_nested_capture/unused_local_nested_capture.mmt",
+    "line": 9,
+    "column": 8,
+    "endLine": 9,
+    "endColumn": 15,
+    "caret_length": 7,
+    "suggestion": null,
+    "relatedInformation": []
+  }
+]

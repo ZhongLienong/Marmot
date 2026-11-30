@@ -1,0 +1,13 @@
+// Middle layer in transitive dependency chain
+
+export { compute, square }
+
+import { FixtureMath }
+
+// Uses functions from math_lib internally
+def compute = fn(x: Int) -> Int => FixtureMath::add(FixtureMath::multiply(x, x), x);
+
+def square = fn(x: Int) -> Int => FixtureMath::multiply(x, x);
+
+// Private helper
+def internal_process = fn(x: Int) -> Int => FixtureMath::add(x, 1);

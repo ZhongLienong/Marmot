@@ -272,7 +272,7 @@ def check_public_union_order(tree: BuildTree) -> None:
         prelude = root / "prelude"
         shutil.copytree(PRELUDE_DIR, prelude)
         for relative, name in declarations:
-            path = prelude / relative
+            path = prelude / Path(relative).stem / relative
             source = path.read_text(encoding="utf-8")
             declaration = re.search(rf"(?m)^type {name}(?:<[^>]+>)?\s*=\s*([^;]+);", source)
             if declaration is None:
@@ -288,8 +288,10 @@ def check_public_union_order(tree: BuildTree) -> None:
             {"name": "marmotstdlib", "thread_safe": True},
         ]}))
         for relative in fixtures:
-            original = TEST_DIR / relative
-            source = root / original.name
+            fixture = Path(relative)
+            original = TEST_DIR / fixture.parent / fixture.stem / fixture.name
+            source = root / original.stem / original.name
+            source.parent.mkdir()
             artifact = source.with_suffix(".mmc")
             shutil.copyfile(original, source)
             compiled = run([str(tree.require_compiler()), "build", str(source), "--plan", str(plan),

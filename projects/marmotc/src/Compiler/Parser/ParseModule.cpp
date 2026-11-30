@@ -1,4 +1,5 @@
 #include "Parser.h"
+#include "Compiler/BuildGraph/BuildGraph.h"
 #include "Compiler/Names/SpecialNames.h"
 #include "Support/Expected.h"
 #include "Support/Optional.h"
@@ -10,7 +11,7 @@
 using namespace std::string_literals;
 
 Parser::ParseContext::ParseContext(TokenStream&& tokens, std::string_view file_name, const std::vector<std::string>& source_lines, const ModuleImports& imports, const ModuleDeclaration* module_decl)
-	: m_imports(imports),
+	: m_imports(&imports),
 	m_tokens(std::move(tokens)),
 	m_file_name(file_name),
 	m_current_module(module_decl),
@@ -141,7 +142,7 @@ Parser::UseImportResolution Parser::ResolveUseImport(const std::string& symbol_n
 
 std::vector<std::string> Parser::ModulesExporting(const std::string& symbol_name) const
 {
-	return m_context.m_imports.ModulesExporting(DeclaredModuleName(), symbol_name);
+	return m_context.m_imports->ModulesExporting(symbol_name);
 }
 
 std::string Parser::BuildUnimportedSymbolError(const std::string& symbol_name, const std::vector<std::string>& module_names) const
@@ -184,14 +185,14 @@ std::string Parser::BuildAmbiguousUseImportError(const std::string& symbol_name,
 
 std::string_view Parser::DeclaredModuleName() const
 {
-	return m_context.m_current_module != nullptr && m_context.m_current_module->HasModuleDeclaration()
+	return m_context.m_current_module != nullptr
 		? std::string_view(m_context.m_current_module->ModuleName())
 		: std::string_view();
 }
 
 ImportedSymbolAccess Parser::ResolveImportedSymbolAccess(const std::string& module_name, const std::string& symbol_name) const
 {
-	return m_context.m_imports.AccessFrom(DeclaredModuleName(), module_name, symbol_name);
+	return m_context.m_imports->AccessFrom(module_name, symbol_name);
 }
 
 std::string Parser::BuildImportedSymbolAccessError(const std::string& module_name, const std::string& symbol_name, ImportedSymbolAccess access) const
@@ -204,19 +205,7 @@ std::string Parser::BuildImportedSymbolAccessError(const std::string& module_nam
 		return std::format("Module '{}' not found.", module_name);
 	case ImportedSymbolAccess::SymbolNotExported:
 		return std::format("Symbol '{}' is not exported by module '{}'.", symbol_name, module_name);
-	case ImportedSymbolAccess::PrivateInaccessible:
-		if (m_context.m_current_module != nullptr && m_context.m_current_module->HasModuleDeclaration())
-		{
-			return std::format
-			(
-				"Symbol '{}' is private to module '{}' and is not accessible from current namespace '{}'.",
-				symbol_name,
-				module_name,
-				TopLevelNamespace(m_context.m_current_module->ModuleName())
-			);
-		}
 
-		return std::format("Symbol '{}' is private to module '{}' and is not accessible from the current module.", symbol_name, module_name);
 	}
 
 	return std::format("Symbol '{}' is not accessible from module '{}'.", symbol_name, module_name);
@@ -304,7 +293,7 @@ void Parser::RecordTopLevelDefinition(const MarmotStatement& statement, int stat
 	if (statement.IsStatement<MarmotStatement::VariableDefinition>())
 	{
 		const MarmotStatement::VariableDefinition& def = statement.GetStatement<MarmotStatement::VariableDefinition>();
-		const bool is_function = (def.m_value != nullptr) && def.m_value->IsExpression<MarmotExpression::Function>();
+		const bool is_function = statement.IsStaticModuleBinding();
 		m_state.m_top_level_definitions.insert_or_assign(def.m_name.m_lexeme, TopLevelDefinition(statement_index, def.m_name.m_line, is_function));
 	}
 	else if (statement.IsStatement<MarmotStatement::PatternDefinition>())
@@ -323,7 +312,7 @@ void Parser::RecordTopLevelDefinition(const MarmotStatement& statement, int stat
 	else if (statement.IsStatement<MarmotStatement::ForeignDefinition>())
 	{
 		const MarmotStatement::ForeignDefinition& foreign = statement.GetStatement<MarmotStatement::ForeignDefinition>();
-		m_state.m_top_level_definitions.insert_or_assign(foreign.m_function_name.m_lexeme, TopLevelDefinition(statement_index, foreign.m_function_name.m_line, false));
+		m_state.m_top_level_definitions.insert_or_assign(foreign.m_function_name.m_lexeme, TopLevelDefinition(statement_index, foreign.m_function_name.m_line, true));
 	}
 }
 
@@ -393,7 +382,7 @@ MarmotCompiler::Optional<CompilerError> Parser::CheckDefinitionOrder()
 					continue;
 				}
 
-				if (definition->second.m_statement >= statement)
+				if (!definition->second.m_is_function && definition->second.m_statement >= statement)
 				{
 					std::string message = (name == reference->m_name.m_lexeme)
 						? std::format("'{}' is used here before its definition on line {} has run. Move the definition above this.", name, definition->second.m_line)
@@ -718,41 +707,104 @@ FunctionParameters Parser::ParametersFor(std::vector<Token> names) const
 
 MarmotResult::ParserResult Parser::Parse()
 {
+	return ParseFiles({}, {});
+}
+
+MarmotResult::ParserResult Parser::ParseFiles(std::span<ModuleSourceFile> sources, std::span<const ModuleImports> file_imports)
+{
 	MarmotProgramTree programTree;
 	std::vector<std::pair<size_t, DeferredOrderingDerivation>> deferred_ordering;
-	CollectTopLevelNames();
-
-	while (!IsAtEnd() || !m_pending_statements.empty())
+	const auto select_file = [&](size_t index)
 	{
-		if (!m_pending_statements.empty())
+		ModuleSourceFile& source = sources[index];
+		std::swap(m_context.m_tokens, source.m_tokens);
+		m_context.m_file_name = source.m_file_name;
+		m_context.m_source_lines = &source.m_source_lines;
+		m_context.m_imports = &file_imports[index];
+		m_state.m_current_use_imports = source.m_use_imports;
+		m_state.m_current_token_index = 0;
+	};
+
+	if (sources.empty())
+	{
+		CollectTopLevelNames();
+	}
+	else
+	{
+		for (size_t index = 0; index < sources.size(); index += 1)
 		{
-			PendingStatement& pending = m_pending_statements.front();
-			if (auto* statement = std::get_if<std::unique_ptr<MarmotStatement>>(&pending))
+			select_file(index);
+			CollectTopLevelNames();
+			std::swap(m_context.m_tokens, sources[index].m_tokens);
+		}
+	}
+
+	const Token* initializer = nullptr;
+	const auto parse_file = [&]() -> MarmotResult::DiagnosticsResult<void>
+	{
+		while (!IsAtEnd() || !m_pending_statements.empty())
+		{
+			if (!m_pending_statements.empty())
 			{
-				programTree.emplace_back(std::move(*statement));
+				PendingStatement& pending = m_pending_statements.front();
+				if (auto* statement = std::get_if<std::unique_ptr<MarmotStatement>>(&pending))
+				{
+					programTree.emplace_back(std::move(*statement));
+				}
+				else
+				{
+					deferred_ordering.emplace_back(programTree.size(), std::move(std::get<DeferredOrderingDerivation>(pending)));
+					programTree.emplace_back();
+				}
+				m_pending_statements.pop();
+				continue;
+			}
+
+			const Token& start = Peek(0);
+			m_state.m_statement_index = static_cast<int>(programTree.size());
+			MarmotResult::StatementResult result = ParseDeclaration();
+			if (result.HasValue())
+			{
+				if (result.Value()->RunsDuringModuleInitialization())
+				{
+					if (initializer == nullptr)
+					{
+						initializer = &start;
+					}
+					else if (initializer->m_file_name != start.m_file_name)
+					{
+						return MarmotCompiler::Failure(MarmotResult::CompilerDiagnostics(GenerateParserError(
+							std::format("Module initialization must be in one file. The first initializer is in '{}':{}.", initializer->m_file_name, initializer->m_line), start)));
+					}
+				}
+				RecordTopLevelDefinition(*result.Value(), m_state.m_statement_index);
+				programTree.emplace_back(std::move(result.Value()));
 			}
 			else
 			{
-				deferred_ordering.emplace_back(programTree.size(), std::move(std::get<DeferredOrderingDerivation>(pending)));
-				programTree.emplace_back();
+				// Phase 2 recovery policy: Parse() is the single recovery boundary for hard parser errors.
+				// The parser still stops at the first hard error after synchronizing to the next declaration starter.
+				Synchronize();
+				return MarmotCompiler::Failure(MarmotResult::CompilerDiagnostics(std::move(result.Error())));
 			}
-			m_pending_statements.pop();
-			continue;
 		}
+		return {};
+	};
 
-		m_state.m_statement_index = static_cast<int>(programTree.size());
-		MarmotResult::StatementResult result = ParseDeclaration();
-		if (result.HasValue())
+	for (size_t index = 0; index < std::max(size_t(1), sources.size()); index += 1)
+	{
+		if (!sources.empty())
 		{
-			RecordTopLevelDefinition(*result.Value(), m_state.m_statement_index);
-			programTree.emplace_back(std::move(result.Value()));
+			select_file(index);
 		}
-		else
+		auto parsed = parse_file();
+		if (!parsed)
 		{
-			// Phase 2 recovery policy: Parse() is the single recovery boundary for hard parser errors.
-			// The parser still stops at the first hard error after synchronizing to the next declaration starter.
-			Synchronize();
-			return MarmotCompiler::Failure(MarmotResult::CompilerDiagnostics(std::move(result.Error())));
+			return MarmotCompiler::Failure(std::move(parsed.Error()));
+		}
+		if (!sources.empty())
+		{
+			std::swap(m_context.m_tokens, sources[index].m_tokens);
 		}
 	}
 
@@ -791,6 +843,10 @@ MarmotResult::ParserResult Parser::Parse()
 		return MarmotCompiler::Failure(MarmotResult::CompilerDiagnostics(std::move(order_error.Value())));
 	}
 
+	if (initializer != nullptr)
+	{
+		m_initialization_file = initializer->m_file_name;
+	}
 	return MarmotResult::ParserResult(std::move(programTree));
 }
 
@@ -899,6 +955,6 @@ TypeclassMetadataMap Parser::GetTypeclassMetadata() const
 
 bool Parser::IsModuleVisible(std::string_view module_name) const
 {
-	return m_context.m_imports.ContainsModule(module_name)
+	return m_context.m_imports->ContainsModule(module_name)
 		|| (m_context.m_current_module != nullptr && m_context.m_current_module->ModuleName() == module_name);
 }

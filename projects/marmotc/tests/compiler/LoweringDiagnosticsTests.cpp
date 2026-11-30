@@ -23,7 +23,7 @@ namespace
 	std::string UnsupportedForeignReturnSource()
 	{
 		return
-			R"(module ForeignDiagnostics
+			R"(
 type Pair =
 {
 	value: Int
@@ -42,7 +42,7 @@ def main = fn() -> Int => {
 TEST_CASE("Lowering rejects a foreign name that is neither builtin nor package-declared", "[compiler][lowering][diagnostics][ffi]")
 {
 	const std::string source =
-		R"(module ForeignTypo
+		R"(
 foreign "MARMOT_FFI_ReportPanic" Report : fn(Text) -> Unit;
 foreign "MARMOT_FFI_PrintLin" PrintTypo : fn(Text) -> Unit;
 )";
@@ -64,7 +64,7 @@ foreign "MARMOT_FFI_PrintLin" PrintTypo : fn(Text) -> Unit;
 TEST_CASE("Intrinsic declarations must match their VM signatures", "[compiler][lowering][diagnostics][ffi]")
 {
 	const std::string source =
-		R"(module BadIntrinsics
+		R"(
 foreign "MARMOT_FFI_HashFloat" Hash : fn() -> Int;
 foreign "MARMOT_FFI_ArraySlice" Slice : fn(Array<Int>, Int, Int) -> Array<Text>;
 )";
@@ -79,7 +79,7 @@ foreign "MARMOT_FFI_ArraySlice" Slice : fn(Array<Int>, Int, Int) -> Array<Text>;
 TEST_CASE("The backend records the native libraries that foreign declarations name", "[compiler][backend][ffi]")
 {
 	const std::string source =
-		R"(module Image
+		R"(
 foreign "image_write" Write : fn(Text) -> Bool from "marmot_image";
 foreign "image_read_info" ReadInfo : fn(Text) -> Array<Int> from "marmot_image";
 foreign "image_version" Version : fn() -> Int from "marmot_image";
@@ -104,7 +104,7 @@ foreign "helper" Helper : fn() -> Int from "other";
 TEST_CASE("Lowering asks for the library of a foreign function that is not a builtin", "[compiler][lowering][diagnostics][ffi]")
 {
 	const std::string source =
-		R"(module Image
+		R"(
 foreign "image_read_info" ReadInfo : fn(Text) -> Array<Int>;
 )";
 

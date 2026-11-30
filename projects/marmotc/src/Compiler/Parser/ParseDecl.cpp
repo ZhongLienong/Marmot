@@ -1076,7 +1076,7 @@ MarmotResult::StatementResult Parser::ParseInstanceDeclaration()
 				defun.m_name.m_lexeme = mangled_name;
 			}
 
-			const std::string declaring_module = m_context.m_current_module && m_context.m_current_module->HasModuleDeclaration() ? m_context.m_current_module->ModuleName() : std::string();
+			const std::string declaring_module = std::string(DeclaredModuleName());
 			m_state.m_class_instances[typeclass_name.m_lexeme].emplace_back(type_args, std::move(associated_type_bindings), constraints, std::move(mangled_method_names), declaring_module);
 
 			return std::make_unique<MarmotStatement>
@@ -1324,7 +1324,7 @@ MarmotResult::TokenListResult Parser::ParseDerivingTargets(const Token& context_
 
 void Parser::RegisterSyntheticInstanceMetadata(const std::string& class_name, const std::vector<std::shared_ptr<MarmotType>>& type_args, const std::vector<MarmotType::ClassConstraint>& constraints, const std::vector<std::string>& mangled_method_names)
 {
-	const std::string declaring_module = m_context.m_current_module && m_context.m_current_module->HasModuleDeclaration() ? m_context.m_current_module->ModuleName() : std::string();
+	const std::string declaring_module = std::string(DeclaredModuleName());
 	if (m_state.m_class_methods.contains(class_name))
 	{
 		m_state.m_class_instances[class_name].emplace_back(type_args, TypeclassInstance::AssociatedTypes(), constraints, mangled_method_names, declaring_module);

@@ -55,7 +55,7 @@
             module.FS_createDataFile(directory, name, await (await fetch(`/MarmotPrelude/${file}`)).text(), true, true, true);
         }
 
-        const source = 'module BrowserSmoke\nimport { IO }\nIO::PrintLine("browser hello");';
+        const source = 'import { IO }\nIO::PrintLine("browser hello");';
         const compiled = module.compileMarmotCode(source);
         if (!compiled.success) {
             results.textContent += compiled.error + "\n";
@@ -63,27 +63,34 @@
         check(compiled.success && compiled.bytes instanceof Uint8Array, "Compiler returns owned .mmc bytes");
         check(String.fromCharCode(...compiled.bytes.slice(0, 3)) === "MBC", "Interchange uses the native .mmc header");
         const saved = compiled.bytes.slice();
-        module.compileMarmotCode('module Another\ndef other = "another compilation";');
+        module.compileMarmotCode('def other = "another compilation";');
         check(saved.every((value, index) => value === compiled.bytes[index]), "Artifact survives later compiler calls");
         const executed = module.runMarmotBytecode(compiled.bytes);
         check(executed.success && executed.output === "browser hello\n", "Independent VM executes compiler bytes with prelude imports");
         const combined = module.executeMarmotCode(source);
         check(combined.success && combined.output === executed.output && combined.exitCode === 0, "Existing playground API preserves execution behavior");
 
-        const mixed = module.executeMarmotCode('module MixedImports\nimport { IO, Equatable, Map }\nIO::PrintLine(Map::Count(Map::With(Map::Empty(), 1, 2)) as Text);');
+        const mixed = module.executeMarmotCode('import { IO, Equatable, Map }\nIO::PrintLine(Map::Count(Map::With(Map::Empty(), 1, 2)) as Text);');
         if (!mixed.success) {
             results.textContent += mixed.error + "\n";
         }
         check(mixed.success && mixed.output === "1\n", "Named imports share the same prelude dependency");
 
-        const failure = module.executeMarmotCode("module Broken\ndef = ;");
+        const folder = "/MarmotPrelude/FolderSmoke";
+        module.FS_createPath("/", folder, true, true);
+        module.FS_createDataFile(folder, "Exports.mmt", "export { Answer }\n", true, true, true);
+        module.FS_createDataFile(folder, "Answer.mmt", "def Answer = fn() -> Int => 42\n", true, true, true);
+        const split = module.executeMarmotCode('import { FolderSmoke, IO }\nIO::PrintLine(FolderSmoke::Answer() as Text)');
+        check(split.success && split.output === "42\n", "Browser imports a module split across files. " + split.error);
+
+        const failure = module.executeMarmotCode("def = ;");
         check(!failure.success && failure.error.length > 0 && failure.report.errors.length > 0, "Compiler errors are returned with structured diagnostics");
-        const runtime = module.executeMarmotCode("module Bounds\ndef xs = [1];\ndef missing = xs[4];");
+        const runtime = module.executeMarmotCode("def xs = [1];\ndef missing = xs[4];");
         check(!runtime.success && runtime.error.includes("IndexOutOfBounds") && runtime.report.errors[0].code === "IndexOutOfBounds", "Runtime errors are returned with structured diagnostics");
         check(runtime.error.includes("def missing = xs[4];"), "Runtime diagnostics use source embedded in .mmc bytes");
         const again = module.executeMarmotCode(source);
         check(again.success && again.output === "browser hello\n", "Execution recovers after compiler and runtime errors");
-        const errorOutput = module.executeMarmotCode('module Stderr\nimport { IO }\nIO::PrintErrorLine("stderr test");');
+        const errorOutput = module.executeMarmotCode('import { IO }\nIO::PrintErrorLine("stderr test");');
         check(errorOutput.success && errorOutput.output === "" && errorOutput.error === "stderr test\n", "Program stderr is captured separately from stdout");
 
         const nativeProduced = module.runMarmotBytecode(await fixture("control"));

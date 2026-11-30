@@ -1,0 +1,11 @@
+
+
+// Test: Constraint type argument count mismatch
+// Expected: SHOULD FAIL - Show expects 1 type argument
+
+class Show<T>
+{
+    show: fn(value: T) -> Text;
+};
+
+type Option<T> where Show<T, Int> = Some(T) | None;

@@ -1,0 +1,13 @@
+// Test: Importing from multiple modules
+
+import { FixtureMath, StringUtils }
+
+// Access symbols from different modules
+def test_multiple = fn() -> Int =>
+{
+    def math_result = FixtureMath::add(5, 3);
+    def utils_result = StringUtils::double(10);
+    FixtureMath::multiply(math_result, utils_result)
+};
+
+def main = fn() -> Int => test_multiple();

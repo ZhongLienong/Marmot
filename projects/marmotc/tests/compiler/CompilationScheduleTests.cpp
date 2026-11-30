@@ -17,9 +17,10 @@ namespace
 			node.m_dependencies.push_back(ModuleName::Parse(dependency).Value());
 		}
 		graph.m_files_by_module.emplace(module, name);
+		node.m_sources.push_back(ModuleSourceFile{ name });
 		for (size_t index = 0u; index < tokens; index += 1u)
 		{
-			node.m_tokens.AddToken(Token("value", Token::Name::IDENTIFIER_LITERAL, 1, name));
+			node.m_sources.front().m_tokens.AddToken(Token("value", Token::Name::IDENTIFIER_LITERAL, 1, name));
 		}
 		graph.m_nodes.emplace(name, std::move(node));
 	}

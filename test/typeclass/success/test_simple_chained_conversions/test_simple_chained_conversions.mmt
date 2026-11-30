@@ -1,0 +1,34 @@
+
+// Test: Simple chained conversions that don't require converting TO a type variable
+import { IO, Convertible }
+
+// Function that converts to Text via Int (both target types are concrete)
+def ToTextViaInt = fn<T>(value: T) -> Text where Convertible<T, Int>, Convertible<Int, Text> =>
+{
+    def as_int = value as Int;
+    as_int as Text
+};
+
+// Function that performs multiple chained conversions to concrete types
+def ComplexChain = fn<T>(value: T) -> Text where Convertible<T, Int>, Convertible<Int, Float>, Convertible<Float, Text> =>
+{
+    def as_int = value as Int;
+    def as_float = as_int as Float;
+    as_float as Text
+};
+
+// Test conversion via intermediate type
+def bool_via_int = ToTextViaInt(true);
+IO::PrintLine("true -> Int -> Text: " ++ bool_via_int);
+
+def float_via_int = ToTextViaInt(5.9);
+IO::PrintLine("5.9 -> Int -> Text: " ++ float_via_int);
+
+// Test complex chain
+def complex1 = ComplexChain(true);
+IO::PrintLine("true -> Int -> Float -> Text: " ++ complex1);
+
+def complex2 = ComplexChain(false);
+IO::PrintLine("false -> Int -> Float -> Text: " ++ complex2);
+
+IO::PrintLine("test_simple_chained_conversions: PASS");

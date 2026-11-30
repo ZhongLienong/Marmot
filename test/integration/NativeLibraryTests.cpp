@@ -35,7 +35,7 @@ namespace
 	std::string AddingProgram(std::string_view library)
 	{
 		return std::format(
-			"module Main\n"
+			"\n"
 			"foreign \"MARMOT_FFI_Print\" Print : fn(Text) -> Unit from \"marmotstdlib\";\n"
 			"foreign \"marmot_test_add\" Add : fn(Int, Int) -> Int from \"{0}\";\n"
 			"foreign \"marmot_test_answer\" Answer : fn() -> Int from \"{0}\";\n"
@@ -64,7 +64,7 @@ namespace
 	{
 		return std::format
 		(
-			"module Main\n"
+			"\n"
 			"import {{ IO, Concurrency, Result }}\n"
 			"use Result.{{Result}}\n"
 			"use Concurrency.{{WorkerError}}\n"
@@ -92,8 +92,8 @@ namespace
 
 TEST_CASE("A foreign function from a native library runs when found through the library path", "[ffi][native]")
 {
-	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main.mmt", AddingProgram("marmot_test_native")) });
-	MarmotExecutable executable = Compile(project, "Main.mmt");
+	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main/Main.mmt", AddingProgram("marmot_test_native")) });
+	MarmotExecutable executable = Compile(project, "Main/Main.mmt");
 
 	REQUIRE(executable.GetNativeLibraries().size() == 2u);
 	CHECK(executable.GetNativeLibraries()[0u].m_name == "marmot_test_native");
@@ -104,7 +104,7 @@ TEST_CASE("A foreign function from a native library runs when found through the 
 
 TEST_CASE("A native library beside the declaring module is found without a library path", "[ffi][native]")
 {
-	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("pkg/Main.mmt", AddingProgram("marmot_test_native_beside")) });
+	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("pkg/Main/Main.mmt", AddingProgram("marmot_test_native_beside")) });
 #if defined(_WIN32)
 	const std::filesystem::path platform_directory = std::filesystem::path("lib") / "windows" / "x64";
 #elif defined(__APPLE__)
@@ -112,21 +112,22 @@ TEST_CASE("A native library beside the declaring module is found without a libra
 #else
 	const std::filesystem::path platform_directory = std::filesystem::path("lib") / "linux" / "x86_64";
 #endif
-	std::filesystem::create_directories(project.Path("pkg") / platform_directory);
-	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Path("pkg") / platform_directory / PlatformFileName("marmot_test_native_beside"));
+	const std::filesystem::path library_directory = project.Path("pkg/Main") / platform_directory;
+	std::filesystem::create_directories(library_directory);
+	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), library_directory / PlatformFileName("marmot_test_native_beside"));
 
-	MarmotExecutable executable = Compile(project, "pkg/Main.mmt");
+	MarmotExecutable executable = Compile(project, "pkg/Main/Main.mmt");
 	CHECK(Run(std::move(executable)) == "ok");
 }
 
 TEST_CASE("A .mmc records its native libraries and runs from them", "[ffi][native][bytecode-artifact]")
 {
-	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main.mmt", AddingProgram("marmot_test_native_artifact")) });
+	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main/Main.mmt", AddingProgram("marmot_test_native_artifact")) });
 	// Beside the module: the .mmc finds it through the module's directory.
-	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Root() / PlatformFileName("marmot_test_native_artifact"));
+	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Path("Main") / PlatformFileName("marmot_test_native_artifact"));
 	const MarmotExecutable executable = Compile(
 		project,
-		"Main.mmt",
+		"Main/Main.mmt",
 		CompilationInputs().WithNativeLibraryPolicies({ { "marmot_test_native_artifact", NativeLibraryPolicy{ .m_thread_safe = true } } }));
 
 	std::stringstream artifact;
@@ -141,31 +142,31 @@ TEST_CASE("A .mmc records its native libraries and runs from them", "[ffi][nativ
 
 TEST_CASE("A native library that cannot be found or lacks a symbol stops the run", "[ffi][native]")
 {
-	const MarmotTest::TempProject missing({ MarmotTest::TempProjectFile("Main.mmt", AddingProgram("marmot_no_such_library")) });
-	const std::string not_found = LoadError(Compile(missing, "Main.mmt"), { "--library-path", MARMOT_TEST_NATIVE_DIR });
+	const MarmotTest::TempProject missing({ MarmotTest::TempProjectFile("Main/Main.mmt", AddingProgram("marmot_no_such_library")) });
+	const std::string not_found = LoadError(Compile(missing, "Main/Main.mmt"), { "--library-path", MARMOT_TEST_NATIVE_DIR });
 	CHECK(not_found.find("native library 'marmot_no_such_library' not found") != std::string::npos);
 	CHECK(not_found.find(PlatformFileName("marmot_no_such_library").string()) != std::string::npos);
 
 	const MarmotTest::TempProject lacking({ MarmotTest::TempProjectFile(
-		"Main.mmt",
-		"module Main\n"
+		"Main/Main.mmt",
+		"\n"
 		"foreign \"marmot_test_nothing\" Nothing : fn() -> Int from \"marmot_test_native_lacking\";\n"
 		"Nothing();\n") });
-	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), lacking.Root() / PlatformFileName("marmot_test_native_lacking"));
-	const std::string no_symbol = LoadError(Compile(lacking, "Main.mmt"));
+	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), lacking.Path("Main") / PlatformFileName("marmot_test_native_lacking"));
+	const std::string no_symbol = LoadError(Compile(lacking, "Main/Main.mmt"));
 	CHECK(no_symbol.find("native library 'marmot_test_native_lacking' does not export 'marmot_test_nothing'") != std::string::npos);
 }
 
 TEST_CASE("Only the libraries a program imports decide whether it may spawn workers", "[ffi][native][worker]")
 {
 	const MarmotTest::TempProject project({
-		MarmotTest::TempProjectFile("Unsafe.mmt", WorkerProgram("marmot_test_native_unsafe")),
-		MarmotTest::TempProjectFile("Safe.mmt", WorkerProgram("marmot_test_native_safe")),
+		MarmotTest::TempProjectFile("Unsafe/Unsafe.mmt", WorkerProgram("marmot_test_native_unsafe")),
+		MarmotTest::TempProjectFile("Safe/Safe.mmt", WorkerProgram("marmot_test_native_safe")),
 	});
-	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Root() / PlatformFileName("marmot_test_native_unsafe"));
-	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Root() / PlatformFileName("marmot_test_native_safe"));
+	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Path("Unsafe") / PlatformFileName("marmot_test_native_unsafe"));
+	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Path("Safe") / PlatformFileName("marmot_test_native_safe"));
 
-	MarmotExecutable unsafe = Compile(project, "Unsafe.mmt",
+	MarmotExecutable unsafe = Compile(project, "Unsafe/Unsafe.mmt",
 		CompilationInputs().WithNativeLibraryPolicies({ { "marmotstdlib", NativeLibraryPolicy{ .m_thread_safe = true } } }));
 	const std::string refused = Run(std::move(unsafe));
 	CHECK(refused.find("native libraries are not declared thread_safe: 'marmot_test_native_unsafe'") != std::string::npos);
@@ -173,7 +174,7 @@ TEST_CASE("Only the libraries a program imports decide whether it may spawn work
 	// The policy is serialized into the program for the VM process.
 	MarmotExecutable safe = Compile(
 		project,
-		"Safe.mmt",
+		"Safe/Safe.mmt",
 		CompilationInputs().WithNativeLibraryPolicies({
 			{ "marmot_test_native_safe", NativeLibraryPolicy{ .m_thread_safe = true } },
 			{ "marmotstdlib", NativeLibraryPolicy{ .m_thread_safe = true } } }));
@@ -183,20 +184,20 @@ TEST_CASE("Only the libraries a program imports decide whether it may spawn work
 
 TEST_CASE("A native library's file can be named directly, whatever it is called", "[ffi][native]")
 {
-	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main.mmt", AddingProgram("marmot_test_native_named")) });
+	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main/Main.mmt", AddingProgram("marmot_test_native_named")) });
 	// Not the platform's file name for the library, and nowhere it is searched for.
 	std::filesystem::create_directories(project.Path("bin"));
 	std::filesystem::copy_file(TestLibraryFile("marmot_test_native"), project.Path("bin") / "renamed.bin");
 
-	MarmotExecutable executable = Compile(project, "Main.mmt");
+	MarmotExecutable executable = Compile(project, "Main/Main.mmt");
 	CHECK(Run(executable, { "--library", "marmot_test_native_named=" + (project.Path("bin") / "renamed.bin").string() }) == "ok");
 }
 
 TEST_CASE("A native function receives and returns each argument as its declared type says", "[ffi][native]")
 {
 	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile(
-		"Main.mmt",
-		"module Main\n"
+		"Main/Main.mmt",
+		"\n"
 		"foreign \"MARMOT_FFI_Print\" Print : fn(Text) -> Unit from \"marmotstdlib\";\n"
 		"foreign \"marmot_test_length\" Length : fn(Text) -> Int from \"marmot_test_native\";\n"
 		"foreign \"marmot_test_sum\" Sum : fn(Array<Int>) -> Int from \"marmot_test_native\";\n"
@@ -208,17 +209,17 @@ TEST_CASE("A native function receives and returns each argument as its declared 
 		"def empty: Array<Int> = [];\n"
 		"def words = Words();\n"
 		"Print(Shout(\"hey\") ++ \" \" ++ (Length(\"four\") as Text) ++ \" \" ++ (Sum([1, 2, 39]) as Text) ++ \" \" ++ (Sum(empty) as Text) ++ \" \" ++ words[0] ++ \" \" ++ words[1] ++ \" \" ++ (Sum(Count(4)) as Text) ++ \" \" ++ (TextBytes(words) as Text) ++ \" \" ++ (Freed() as Text));\n") });
-	CHECK(Run(Compile(project, "Main.mmt"), { "--library-path", MARMOT_TEST_NATIVE_DIR }) == "hey! 4 42 0 up down 6 6 3");
+	CHECK(Run(Compile(project, "Main/Main.mmt"), { "--library-path", MARMOT_TEST_NATIVE_DIR }) == "hey! 4 42 0 up down 6 6 3");
 }
 
 TEST_CASE("A native function takes at most four arguments", "[ffi][native]")
 {
 	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile(
-		"Main.mmt",
-		"module Main\n"
+		"Main/Main.mmt",
+		"\n"
 		"foreign \"marmot_test_add\" Add : fn(Int, Int, Int, Int, Int) -> Int from \"marmot_test_native\";\n"
 		"Add(1, 2, 3, 4, 5);\n") });
-	const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs());
+	const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main/Main.mmt"), CompilationInputs());
 	REQUIRE_FALSE(compiled.HasValue());
 	CHECK(compiled.Error().Rendered().find("Too many arguments to a native function (max 4)") != std::string::npos);
 }
@@ -226,11 +227,11 @@ TEST_CASE("A native function takes at most four arguments", "[ffi][native]")
 TEST_CASE("Loading a native library requires its result deallocator", "[ffi][native]")
 {
 	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile(
-		"Main.mmt",
-		"module Main\n"
+		"Main/Main.mmt",
+		"\n"
 		"foreign \"marmot_test_answer\" Answer: fn() -> Int from \"probe\";\n"
 		"Answer();\n") });
-	const MarmotExecutable executable = Compile(project, "Main.mmt");
+	const MarmotExecutable executable = Compile(project, "Main/Main.mmt");
 	const std::filesystem::path library = TestLibraryFile("marmot_test_no_free_result");
 	const std::string error = LoadError(executable, { "--library", "probe=" + library.string() });
 	CHECK(error.find("native library 'probe' does not export 'MARMOT_FFI_FreeResult'") != std::string::npos);
@@ -239,14 +240,14 @@ TEST_CASE("Loading a native library requires its result deallocator", "[ffi][nat
 TEST_CASE("Pure prelude collections run without the reference native library", "[ffi][native]")
 {
 	const std::string source =
-		"module Main\n"
+		"\n"
 		"import { Map, Hashable }\n"
 		"foreign \"MARMOT_FFI_Exit\" Exit: fn(Int) -> Never;\n"
 		"def empty: Map::Map<Text, Int> = Map::Empty();\n"
 		"def map = Map::With(empty, \"key\", 42);\n"
 		"if Map::GetOr(map, \"key\", 0) == 42 then () else Exit(1);\n";
-	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main.mmt", source) });
-	const MarmotExecutable executable = Compile(project, "Main.mmt");
+	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile("Main/Main.mmt", source) });
+	const MarmotExecutable executable = Compile(project, "Main/Main.mmt");
 	CHECK(executable.GetNativeLibraries().empty());
 	CHECK(Run(executable, { "--library", "marmotstdlib=" + project.Path("missing.dll").string() }).empty());
 }

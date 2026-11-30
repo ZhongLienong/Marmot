@@ -9,8 +9,7 @@ enum class ImportedSymbolAccess
 {
 	Accessible,
 	ModuleNotFound,
-	SymbolNotExported,
-	PrivateInaccessible
+	SymbolNotExported
 };
 
 struct ModuleImportConflict
@@ -30,9 +29,8 @@ public:
 	static MarmotCompiler::Expected<ModuleImports, ModuleImportConflict> Collect(std::span<const std::shared_ptr<const ModuleExportMetadata>> dependencies);
 
 	bool ContainsModule(std::string_view module_name) const;
-	ImportedSymbolAccess AccessFrom(std::string_view importer, const std::string& module_name, const std::string& symbol_name) const;
-	std::vector<std::string> ModulesExporting(std::string_view importer, const std::string& symbol_name) const;
-	std::vector<std::string> ReexportOrigins(std::string_view importer, const std::string& symbol_name, std::span<const UseImport> use_imports) const;
+	ImportedSymbolAccess AccessFrom(const std::string& module_name, const std::string& symbol_name) const;
+	std::vector<std::string> ModulesExporting(const std::string& symbol_name) const;
 	void Reexport(const std::string& symbol_name, const std::string& origin, TypeEnvironment& types, GenericFunctions& generics) const;
 
 	const ModuleTypes& TypesByModule() const;
@@ -41,7 +39,7 @@ public:
 	const GenericFunctions& Generics() const;
 
 private:
-	std::unordered_map<std::string, ModuleExportMetadata::SymbolTable> m_symbols;
+	std::unordered_map<std::string, ModuleExportMetadata::ExportSet> m_symbols;
 	ModuleTypes m_types_by_module;
 	TypeEnvironment m_types;
 	TypeclassMetadataMap m_typeclasses;

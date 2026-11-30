@@ -1,0 +1,4 @@
+
+import { Concurrency }
+
+def SendRef = fn(channel: Channel<Ref<Int>>, value: Ref<Int>) -> Bool => Concurrency::Send(channel, value);

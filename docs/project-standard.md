@@ -9,7 +9,7 @@ package workspace.
 walking up. Project commands start in the current directory. In each directory
 it checks `project.marmot` before `package.marmot`.
 
-The nearest workspace wins. A package workspace takes its entry file from
+The nearest workspace wins. A package workspace takes its entry module from
 `[package.modules].main`. Its source, package, and prelude directories default
 to `.`, `packages`, and `MarmotPrelude`.
 
@@ -20,7 +20,7 @@ Example:
 ```toml
 [project]
 name = "MyApp"
-entry = "src/Main.mmt"
+entry = "src/Main"
 source_dir = "src"
 packages_dir = "packages"
 prelude_dir = "MarmotPrelude"
@@ -39,7 +39,7 @@ timeout_ms = 30000
 ### Fields
 
 - `name` (optional) is the project name that `marmot init` writes.
-- `entry` (optional): entry source file for tooling
+- `entry` (optional): entry module directory for tooling
 - `source_dir` (optional): source directory for project modules. When omitted,
   Marmot uses the conventional `src` directory.
 - `packages_dir` (optional): project-local vendored package directory. This is
@@ -100,14 +100,14 @@ versions exactly.
 
 ## Module Naming
 
-Module names mirror paths relative to `source_dir`:
+Module names mirror directories relative to `source_dir`.
 
-`src/Foo/Bar.mmt` -> `module Foo.Bar`
+`src/Foo/Bar/` defines `Foo.Bar`.
 
 If you keep modules at the project root, set `source_dir = "."`.
 With `module_namespace = "Foo"` in `[project]` or `[package]`, the source
-root supplies that namespace. In that layout, `src/Bar.mmt` declares
-`module Foo.Bar` for a project whose source directory is `src`.
+root supplies that namespace. In that layout, `src/Bar/` defines
+`Foo.Bar`. The source root itself defines `Foo` when it contains source files.
 
 ## Search Paths
 
@@ -139,7 +139,7 @@ marmot init [path] [--name <project_name>]
 This creates:
 
 - `project.marmot`
-- `src/Main.mmt`
+- `src/Main/Main.mmt`
 - `test/`
 - `packages/`
 - `.gitignore` with `/target/`, if no `.gitignore` exists

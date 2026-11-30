@@ -13,7 +13,7 @@ marmotc.exe fmt <file|dir>
 Format a single file to stdout:
 
 ```powershell
-marmotc.exe fmt src/Main.mmt
+marmotc.exe fmt src/Main/Main.mmt
 ```
 
 Rewrite files in place:

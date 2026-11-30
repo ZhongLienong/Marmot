@@ -8,6 +8,8 @@
 
 namespace
 {
+	thread_local std::span<const MarmotDiagnostics::SourceFile> s_source_files;
+
 	struct TokenLocationContext
 	{
 		MarmotCompiler::Optional<int> m_column = MarmotCompiler::None;
@@ -35,14 +37,37 @@ namespace
 	}
 }
 
+MarmotDiagnostics::SourceFileScope::SourceFileScope(std::span<const SourceFile> files)
+	: m_previous(s_source_files)
+{
+	s_source_files = files;
+}
+
+MarmotDiagnostics::SourceFileScope::~SourceFileScope()
+{
+	s_source_files = m_previous;
+}
+
 CompilerError CompilerError::WithToken(CompilerStage stage, std::string_view message, const Token& token, std::string_view file_name, const std::vector<std::string>& source_lines, MarmotCompiler::Optional<std::string_view> suggestion, CompilerErrorCode code)
 {
+	const auto file = std::ranges::find(s_source_files, token.m_file_name, &MarmotDiagnostics::SourceFile::m_name);
+	if (file != s_source_files.end())
+	{
+		const TokenLocationContext context = GetTokenLocationContext(token, file->m_lines);
+		return WithContext(stage, message, token.m_line, file->m_name, context.m_column, context.m_caret_length, suggestion, context.m_source_line, code);
+	}
 	const TokenLocationContext context = GetTokenLocationContext(token, source_lines);
 	return WithContext(stage, message, token.m_line, file_name, context.m_column, context.m_caret_length, suggestion, context.m_source_line, code);
 }
 
 CompilerWarning CompilerWarning::WithToken(CompilerStage stage, std::string_view message, const Token& token, std::string_view file_name, const std::vector<std::string>& source_lines, MarmotCompiler::Optional<std::string_view> suggestion, CompilerWarningCode code)
 {
+	const auto file = std::ranges::find(s_source_files, token.m_file_name, &MarmotDiagnostics::SourceFile::m_name);
+	if (file != s_source_files.end())
+	{
+		const TokenLocationContext context = GetTokenLocationContext(token, file->m_lines);
+		return WithContext(stage, message, token.m_line, file->m_name, context.m_column, context.m_caret_length, suggestion, context.m_source_line, code);
+	}
 	const TokenLocationContext context = GetTokenLocationContext(token, source_lines);
 	return WithContext(stage, message, token.m_line, file_name, context.m_column, context.m_caret_length, suggestion, context.m_source_line, code);
 }

@@ -12,6 +12,8 @@
 #include <format>
 #include <fstream>
 #include <ranges>
+#include <set>
+#include <unordered_set>
 #include <sstream>
 #include <unordered_map>
 
@@ -20,7 +22,7 @@ using namespace std::string_literals;
 namespace
 {
 	// `A -> B -> A`, by module name, pointing at the import that closes it.
-	CompilerError ImportCycleError(std::ranges::subrange<std::vector<ModuleName>::const_iterator> cycle, const Token& import_token, const BuildGraph::BuildNode& importer)
+	CompilerError ImportCycleError(std::ranges::subrange<std::vector<ModuleName>::const_iterator> cycle, const Token& import_token, const ModuleSourceFile& importer)
 	{
 		const std::string chain = cycle
 			| std::views::transform(&ModuleName::Spelling)
@@ -62,17 +64,32 @@ ModuleManager::ModuleManager(TokenStream tokens, std::string_view file_name, std
 
 MarmotResult::ModuleManagerResult ModuleManager::GenerateBuildGraph(TokenStream tokens, std::string_view file_name, std::vector<std::string> source_lines, const CompilationInputs& inputs)
 {
-	DiscoveryState discovery(inputs);
-	MarmotResult::VoidResult result = ModuleManager(std::move(tokens), file_name, std::move(source_lines)).DiscoverModule(discovery);
-	if (!result.HasValue())
-	{
-		return MarmotCompiler::Failure(std::move(result.Error()));
-	}
-
-	return std::move(discovery.m_build_graph);
+	ModuleManager entry(std::move(tokens), file_name, std::move(source_lines));
+	return GenerateBuildGraph(std::filesystem::absolute(entry.m_file_name).parent_path(), inputs, &entry);
 }
 
-MarmotResult::Result<ModuleManager> ModuleManager::LoadImportedModule(const std::filesystem::path& file_path, const CompilationInputs& inputs, int import_line) const
+MarmotResult::ModuleManagerResult ModuleManager::GenerateBuildGraph(const std::filesystem::path& directory, const CompilationInputs& inputs)
+{
+	return GenerateBuildGraph(directory, inputs, nullptr);
+}
+
+MarmotResult::ModuleManagerResult ModuleManager::GenerateBuildGraph(const std::filesystem::path& directory, const CompilationInputs& inputs, ModuleManager* entry_source)
+{
+	const std::filesystem::path canonical = std::filesystem::weakly_canonical(directory);
+	DiscoveryState discovery(inputs);
+	discovery.m_build_graph.m_entry = canonical.string();
+	const auto name = ImportResolver(inputs).NameForDirectory(canonical);
+	if (!name)
+	{
+		return MarmotCompiler::Failure(CompilerError::WithFile(CompilerStage::Module, name.Error(), canonical.string()));
+	}
+	return DiscoverModule(discovery, canonical, *name, entry_source).Transform([&]()
+	{
+		return std::move(discovery.m_build_graph);
+	});
+}
+
+MarmotResult::Result<ModuleManager> ModuleManager::LoadSourceFile(const std::filesystem::path& file_path, const CompilationInputs& inputs)
 {
 	std::string source;
 	if (const std::string* overlay = inputs.SourceOverlay(file_path); overlay != nullptr)
@@ -81,12 +98,11 @@ MarmotResult::Result<ModuleManager> ModuleManager::LoadImportedModule(const std:
 	}
 	else
 	{
-		std::ifstream file(file_path);
+		std::ifstream file(file_path, std::ios::binary);
 		// Linux opens a directory as a stream that reads nothing.
 		if (std::filesystem::is_directory(file_path) || !file.is_open())
 		{
-			return MarmotCompiler::Failure(MarmotError::GenerateModuleErrorWithContext(
-				CompilerErrorCode::ModuleImportFileOpenFailed, "Could not open import file: " + file_path.string(), import_line, m_file_name));
+			return MarmotCompiler::Failure(CompilerError::WithFile(CompilerStage::Module, "Could not open source file", file_path.string(), CompilerErrorCode::ModuleImportFileOpenFailed));
 		}
 		std::ostringstream buffer;
 		buffer << file.rdbuf();
@@ -109,146 +125,143 @@ MarmotResult::Result<ModuleManager> ModuleManager::LoadImportedModule(const std:
 	return ModuleManager(std::move(lexed).Value(), file_path.string(), std::move(source_lines));
 }
 
-MarmotResult::VoidResult ModuleManager::CheckImportedName(const ImportSite& site, const ModuleDeclaration& declaration)
+MarmotResult::VoidResult ModuleManager::DiscoverModule(DiscoveryState& discovery, const std::filesystem::path& directory, const ModuleName& name, ModuleManager* entry_source)
 {
-	if (declaration.ModuleName() == site.m_name.Spelling())
+	const std::string directory_key = directory.string();
+	BuildGraph& graph = discovery.m_build_graph;
+	std::set<std::filesystem::path> files;
+	std::error_code error;
+	for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error))
 	{
-		return {};
+		if (it->path().extension() == ".mmt" && it->is_regular_file())
+		{
+			files.insert(it->path());
+		}
 	}
-	return MarmotCompiler::Failure(CompilerError::WithToken(
-		CompilerStage::Module,
-		std::format("Import '{}' resolved to a file that declares module '{}': {}.",
-			site.m_name.Spelling(), declaration.ModuleName(), declaration.FilePath().string()),
-		site.m_token, site.m_importer.m_file_name, site.m_importer.m_source_lines, MarmotCompiler::None,
-		CompilerErrorCode::ModuleImportResolutionFailed));
-}
-
-MarmotResult::VoidResult ModuleManager::DiscoverModule(DiscoveryState& discovery, const ImportSite* import_site)
-{
-	BuildGraph& build_graph = discovery.m_build_graph;
-	if (m_tokens.Size() != 0 || import_site != nullptr)
+	if (error && error != std::errc::no_such_file_or_directory)
 	{
-		const std::vector<StatementSpan> spans = ScanModuleStatements(m_tokens);
+		return MarmotCompiler::Failure(CompilerError::WithFile(CompilerStage::Module, error.message(), directory_key));
+	}
+	if (entry_source != nullptr)
+	{
+		files.insert(std::filesystem::weakly_canonical(entry_source->m_file_name));
+	}
+	if (files.empty())
+	{
+		return MarmotCompiler::Failure(CompilerError::WithFile(CompilerStage::Module, "Module directory contains no .mmt files.", directory_key));
+	}
 
-		MarmotResult::Result<ModuleDeclaration> module_result = ExtractModuleDeclaration(m_tokens, spans);
-		if (!module_result.HasValue())
+	const auto [location, inserted] = graph.m_files_by_module.try_emplace(name, directory_key);
+	if (!inserted && location->second != directory_key)
+	{
+		return MarmotCompiler::Failure(CompilerError::WithFile(CompilerStage::Module, std::format("Module '{}' is provided by '{}' and '{}'.", name.Spelling(), location->second, directory_key), directory_key));
+	}
+
+	BuildGraph::BuildNode& node = graph.m_nodes.try_emplace(directory_key, name, files.begin()->string()).first->second;
+	std::vector<ModuleExport> exports;
+	std::unordered_set<std::string> exported_names;
+	for (const std::filesystem::path& file : files)
+	{
+		MarmotResult::Result<ModuleManager> loaded = entry_source != nullptr && std::filesystem::weakly_canonical(entry_source->m_file_name) == file
+			? MarmotResult::Result<ModuleManager>(std::move(*entry_source))
+			: LoadSourceFile(file, discovery.m_inputs);
+		if (!loaded)
 		{
-			return MarmotCompiler::Failure(std::move(module_result.Error()));
+			return MarmotCompiler::Failure(std::move(loaded.Error()));
 		}
 
-		if (import_site != nullptr)
+		ModuleManager& source = *loaded;
+		const std::vector<StatementSpan> spans = source.ScanModuleStatements(source.m_tokens);
+		auto source_imports = source.ExtractImports(source.m_tokens, spans);
+		if (!source_imports)
 		{
-			MarmotResult::VoidResult matched_name = CheckImportedName(*import_site, module_result.Value());
-			if (!matched_name.HasValue())
+			return MarmotCompiler::Failure(std::move(source_imports.Error()));
+		}
+		auto use_imports = source.ExtractUseStatements(source.m_tokens, spans);
+		if (!use_imports)
+		{
+			return MarmotCompiler::Failure(std::move(use_imports.Error()));
+		}
+		auto source_exports = source.ExtractExports(source.m_tokens, spans);
+		if (!source_exports)
+		{
+			return MarmotCompiler::Failure(std::move(source_exports.Error()));
+		}
+		std::vector<ModuleName> imports;
+		for (const SourceImport& imported : *source_imports)
+		{
+			if (!std::ranges::contains(imports, imported.m_name))
 			{
-				return matched_name;
+				imports.push_back(imported.m_name);
+			}
+			if (node.m_import_tokens.try_emplace(imported.m_name, imported.m_token).second)
+			{
+				node.m_dependencies.push_back(imported.m_name);
 			}
 		}
-		const ModuleName module_name = ModuleName::Parse(module_result->ModuleName()).Value();
-		const auto [module_file, inserted] = build_graph.m_files_by_module.try_emplace(module_name, m_file_name);
-		if (!inserted && module_file->second != m_file_name)
+		for (ModuleExport& exported : *source_exports)
 		{
-			return MarmotCompiler::Failure
-			(
-				MarmotError::GenerateModuleErrorWithContext
-				(
-					CompilerErrorCode::ModuleDeclarationDuplicate,
-					std::format
-					(
-						"Duplicate module declaration: '{}' is declared in multiple files:\n  First:  {}\n  Second: {}",
-						module_name.Spelling(),
-						module_file->second,
-						m_file_name
-					),
-					1,
-					m_file_name
-				)
-			);
-		}
-		build_graph.m_module_declarations.emplace(m_file_name, std::move(module_result).Value());
-
-		MarmotResult::Result<std::vector<SourceImport>> import_result = ExtractImports(m_tokens, spans);
-		if (!import_result.HasValue())
-		{
-			return MarmotCompiler::Failure(std::move(import_result.Error()));
-		}
-
-		const std::vector<SourceImport>& imports = import_result.Value();
-		MarmotResult::Result<std::vector<UseImport>> use_import_result = ExtractUseStatements(m_tokens, spans);
-		if (!use_import_result.HasValue())
-		{
-			return MarmotCompiler::Failure(std::move(use_import_result.Error()));
-		}
-		std::vector<UseImport> use_imports = std::move(use_import_result.Value());
-
-		for (const StatementSpan& span : spans | std::views::reverse)
-		{
-			m_tokens.Erase(m_tokens.begin() + span.m_start, m_tokens.begin() + span.m_end);
-		}
-
-		BuildGraph::BuildNode& node = build_graph.m_nodes.try_emplace(m_file_name, module_name, m_file_name).first->second;
-		node.m_tokens = std::move(m_tokens);
-		node.m_source_lines = std::move(m_source_lines);
-		node.m_use_imports = std::move(use_imports);
-		discovery.m_active_modules.push_back(module_name);
-
-		const ImportResolver resolver(discovery.m_inputs);
-		for (const SourceImport& imported : imports)
-		{
-			const Token& import_token = imported.m_token;
-			if (!node.m_import_tokens.try_emplace(imported.m_name, import_token).second)
-			{
-				continue;
-			}
-			node.m_dependencies.emplace_back(imported.m_name);
-			const MarmotCompiler::Optional<std::filesystem::path> resolved_opt = resolver.Resolve(imported.m_name);
-			if (!resolved_opt.HasValue())
+			if (!exported_names.insert(exported.m_symbol_name).second)
 			{
 				return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module,
-					std::format("Could not resolve import: {}", imported.m_name.Spelling()),
-					import_token, m_file_name, node.m_source_lines, MarmotCompiler::None, CompilerErrorCode::ModuleImportResolutionFailed));
+					std::format("'{}' is exported more than once.", exported.m_symbol_name),
+					exported.m_token, source.m_file_name, source.m_source_lines));
 			}
-
-			const std::string include_absolute_path_str = resolved_opt->string();
-			const ImportSite site{ imported.m_name, import_token, node };
-
-			if (build_graph.m_nodes.contains(include_absolute_path_str))
+			if (!exported.m_origin.empty() && std::ranges::none_of(imports, [&](const ModuleName& imported) { return imported.Spelling() == exported.m_origin; }))
 			{
-				MarmotResult::VoidResult matched_name = CheckImportedName(site, build_graph.m_module_declarations.at(include_absolute_path_str));
-				if (!matched_name.HasValue())
-				{
-					return matched_name;
-				}
-				const std::vector<ModuleName>::const_iterator cycle_start = std::ranges::find(discovery.m_active_modules, imported.m_name);
-				if (cycle_start != discovery.m_active_modules.cend())
-				{
-					discovery.m_cycles.emplace(imported.m_name, ImportCycleError(std::ranges::subrange(cycle_start, discovery.m_active_modules.cend()), import_token, node));
-				}
-				continue;
+				return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module,
+					std::format("Import '{}' in this file before re-exporting its names.", exported.m_origin),
+					exported.m_token, source.m_file_name, source.m_source_lines));
 			}
-
-			MarmotResult::Result<ModuleManager> imported_module = LoadImportedModule(resolved_opt.Value(), discovery.m_inputs, import_token.m_line);
-			if (!imported_module.HasValue())
-			{
-				return MarmotCompiler::Failure(std::move(imported_module.Error()));
-			}
-
-			MarmotResult::VoidResult nested_build_graph_result = imported_module->DiscoverModule(discovery, &site);
-			if (!nested_build_graph_result.HasValue())
-			{
-				return MarmotCompiler::Failure(std::move(nested_build_graph_result.Error()));
-			}
+			exports.push_back(std::move(exported));
 		}
-		discovery.m_active_modules.pop_back();
-
-		// Finish the owning module before reporting its cycle, so errors in its
-		// remaining imports keep their original precedence and diagnostic location.
-		if (const auto cycle = discovery.m_cycles.find(module_name); cycle != discovery.m_cycles.cend())
+		for (const StatementSpan& span : spans | std::views::reverse)
 		{
-			return MarmotCompiler::Failure(cycle->second);
+			source.m_tokens.Erase(source.m_tokens.begin() + span.m_start, source.m_tokens.begin() + span.m_end);
 		}
+		node.m_sources.push_back(ModuleSourceFile{ std::move(source.m_file_name), std::move(source.m_tokens), std::move(source.m_source_lines), std::move(*use_imports), std::move(imports) });
 	}
 
+	graph.m_module_declarations.emplace(directory_key, ModuleDeclaration(name.Spelling(), std::move(exports)));
+	discovery.m_active_modules.push_back(name);
+	const ImportResolver resolver(discovery.m_inputs);
+	for (const ModuleName& dependency : node.m_dependencies)
+	{
+		const Token& token = node.m_import_tokens.at(dependency);
+		const ModuleSourceFile& importer = *std::ranges::find(node.m_sources, token.m_file_name, &ModuleSourceFile::m_file_name);
+		const auto resolved = resolver.Resolve(dependency);
+		if (!resolved)
+		{
+			return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module, resolved.Error(),
+				token, importer.m_file_name, importer.m_source_lines, MarmotCompiler::None, CompilerErrorCode::ModuleImportResolutionFailed));
+		}
+		const auto canonical_name = resolver.NameForDirectory(*resolved);
+		if (!canonical_name || *canonical_name != dependency)
+		{
+			const std::string message = canonical_name ? std::format("Use '{}' to import module '{}'.", canonical_name->Spelling(), resolved->string()) : canonical_name.Error();
+			return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module, message,
+				token, importer.m_file_name, importer.m_source_lines, MarmotCompiler::None, CompilerErrorCode::ModuleImportResolutionFailed));
+		}
+
+		const auto cycle_start = std::ranges::find(discovery.m_active_modules, dependency);
+		if (cycle_start != discovery.m_active_modules.cend())
+		{
+			discovery.m_cycles.emplace(dependency, ImportCycleError(std::ranges::subrange(cycle_start, discovery.m_active_modules.cend()), token, importer));
+		}
+		else if (!graph.m_nodes.contains(resolved->string()))
+		{
+			auto discovered = DiscoverModule(discovery, *resolved, dependency);
+			if (!discovered)
+			{
+				return discovered;
+			}
+		}
+	}
+	discovery.m_active_modules.pop_back();
+	if (const auto cycle = discovery.m_cycles.find(name); cycle != discovery.m_cycles.end())
+	{
+		return MarmotCompiler::Failure(cycle->second);
+	}
 	return {};
 }
 
@@ -287,54 +300,34 @@ bool ModuleManager::SkipBracedBlock(const TokenStream& tokens, int& current_inde
 std::vector<ModuleManager::StatementSpan> ModuleManager::ScanModuleStatements(const TokenStream& tokens)
 {
 	std::vector<StatementSpan> spans;
-	int brace_depth = 0;
+	int depth = 0;
 
 	for (int i = 0; i < tokens.Size(); i += 1)
 	{
 		const Token& token = tokens[i];
 
-		if (token.m_token_name == Token::Name::LEFT_BRACE)
+		if (token.m_token_name == Token::Name::LEFT_BRACE || token.m_token_name == Token::Name::LEFT_PAREN
+			|| token.m_token_name == Token::Name::LEFT_BRACKET)
 		{
-			brace_depth += 1;
+			depth += 1;
 		}
-		else if (token.m_token_name == Token::Name::RIGHT_BRACE)
+		else if (token.m_token_name == Token::Name::RIGHT_BRACE || token.m_token_name == Token::Name::RIGHT_PAREN
+			|| token.m_token_name == Token::Name::RIGHT_BRACKET)
 		{
-			brace_depth -= 1;
+			depth -= 1;
 		}
-		else if (brace_depth == 0)
+		else if (depth == 0)
 		{
-			StatementType stmt_type = StatementType::MODULE;
-			bool is_module_statement = false;
-
-			if (token.m_token_name == Token::Name::MODULE)
-			{
-				stmt_type = StatementType::MODULE;
-				is_module_statement = true;
-			}
-			else if (token.m_token_name == Token::Name::IMPORT)
-			{
-				stmt_type = StatementType::IMPORT;
-				is_module_statement = true;
-			}
-			else if (token.m_token_name == Token::Name::USE)
+			StatementType stmt_type = StatementType::IMPORT;
+			const bool is_module_statement = token.m_token_name == Token::Name::IMPORT
+				|| token.m_token_name == Token::Name::USE || token.m_token_name == Token::Name::EXPORT;
+			if (token.m_token_name == Token::Name::USE)
 			{
 				stmt_type = StatementType::USE;
-				is_module_statement = true;
 			}
 			else if (token.m_token_name == Token::Name::EXPORT)
 			{
 				stmt_type = StatementType::EXPORT;
-				is_module_statement = true;
-			}
-			else if (token.m_token_name == Token::Name::PUBLIC || token.m_token_name == Token::Name::PRIVATE)
-			{
-				int lookahead = i + 1;
-				SkipWhiteSpace(tokens, lookahead);
-				if (lookahead < tokens.Size() && tokens[lookahead].m_token_name == Token::Name::EXPORT)
-				{
-					stmt_type = StatementType::EXPORT;
-					is_module_statement = true;
-				}
 			}
 
 			if (is_module_statement)
@@ -354,50 +347,7 @@ int ModuleManager::ComputeStatementEnd(const TokenStream& tokens, int start, Sta
 	int current = start + 1;
 	SkipWhiteSpace(tokens, current);
 
-	if (type == StatementType::MODULE)
-	{
-		bool expect_identifier = true;
-		while (current < tokens.Size())
-		{
-			const Token::Name token_name = tokens[current].m_token_name;
-			if (expect_identifier)
-			{
-				if (token_name != Token::Name::IDENTIFIER_LITERAL && !Token::IsKeyword(token_name))
-				{
-					break;
-				}
-
-				expect_identifier = false;
-				current += 1;
-				SkipWhiteSpace(tokens, current);
-				continue;
-			}
-
-			if (token_name != Token::Name::SINGLE_DOT)
-			{
-				break;
-			}
-
-			expect_identifier = true;
-			current += 1;
-			SkipWhiteSpace(tokens, current);
-		}
-		return current;
-	}
-	else if (type == StatementType::EXPORT)
-	{
-		SkipWhiteSpace(tokens, current);
-
-		if (current < tokens.Size() && tokens[current].m_token_name == Token::Name::EXPORT)
-		{
-			current += 1;
-			SkipWhiteSpace(tokens, current);
-		}
-
-		SkipBracedBlock(tokens, current);
-		return current;
-	}
-	else if (type == StatementType::IMPORT)
+	if (type != StatementType::USE)
 	{
 		SkipBracedBlock(tokens, current);
 		return current;
@@ -431,168 +381,8 @@ int ModuleManager::ComputeStatementEnd(const TokenStream& tokens, int start, Sta
 	return current;
 }
 
-MarmotResult::Result<const ModuleManager::StatementSpan*> ModuleManager::FindModuleDeclaration(const TokenStream& tokens, const std::vector<StatementSpan>& spans) const
+MarmotResult::Result<std::vector<ModuleExport>> ModuleManager::ExtractExports(const TokenStream& tokens, const std::vector<StatementSpan>& spans) const
 {
-	const auto module = std::ranges::find(spans, StatementType::MODULE, &StatementSpan::m_type);
-	if (module == spans.end())
-	{
-		return MarmotCompiler::Failure
-		(
-			MarmotError::GenerateModuleErrorWithContext
-			(
-				CompilerErrorCode::ModuleDeclarationMissing,
-				"Module declaration required. Each .mmt file must contain exactly one 'module ModuleName' declaration as its first top-level statement.",
-				1,
-				m_file_name
-			)
-		);
-	}
-
-	const auto duplicate = std::ranges::find(std::ranges::subrange(module + 1, spans.end()), StatementType::MODULE, &StatementSpan::m_type);
-	if (duplicate != spans.end())
-	{
-		return MarmotCompiler::Failure
-		(
-			MarmotError::GenerateModuleErrorWithContext
-			(
-				CompilerErrorCode::ModuleDeclarationDuplicate,
-				"Multiple module declarations found. Each .mmt file must contain exactly one 'module ModuleName' declaration.",
-				duplicate->m_line,
-				m_file_name
-			)
-		);
-	}
-
-	int first_token = 0;
-	SkipWhiteSpace(tokens, first_token);
-	while (first_token < tokens.Size() && tokens[first_token].m_token_name == Token::Name::END_OF_FILE)
-	{
-		first_token += 1;
-	}
-
-	if (first_token != module->m_start)
-	{
-		return MarmotCompiler::Failure
-		(
-			MarmotError::GenerateModuleErrorWithContext
-			(
-				"Module declaration must be the first top-level statement in the file.",
-				module->m_line,
-				m_file_name
-			)
-		);
-	}
-
-	return &*module;
-}
-
-MarmotResult::Result<std::string> ModuleManager::ExtractModuleName(const TokenStream& tokens, const StatementSpan& module_span) const
-{
-	std::string module_name;
-	int current = module_span.m_start + 1;
-	SkipWhiteSpace(tokens, current);
-
-	if (current >= module_span.m_end)
-	{
-		return MarmotCompiler::Failure
-		(
-			MarmotError::GenerateModuleErrorWithContext
-			(
-				"Expected module name after 'module'.",
-				module_span.m_line,
-				m_file_name
-			)
-		);
-	}
-
-	bool expect_identifier = true;
-	while (current < module_span.m_end)
-	{
-		const Token& token = tokens[current];
-		if (expect_identifier)
-		{
-			if (token.m_token_name == Token::Name::IDENTIFIER_LITERAL)
-			{
-				module_name.append(token.m_lexeme);
-				expect_identifier = false;
-				current += 1;
-				SkipWhiteSpace(tokens, current);
-				continue;
-			}
-
-			if (Token::IsKeyword(token.m_token_name))
-			{
-				return MarmotCompiler::Failure
-				(
-					MarmotError::GenerateModuleErrorWithContext
-					(
-						"'" + token.m_lexeme + "' is a reserved keyword and cannot be used as a module name.",
-						token.m_line,
-						m_file_name
-					)
-				);
-			}
-
-			return MarmotCompiler::Failure
-			(
-				MarmotError::GenerateModuleErrorWithContext
-				(
-					"Expected identifier in module declaration.",
-					token.m_line,
-					m_file_name
-				)
-			);
-		}
-
-		if (token.m_token_name != Token::Name::SINGLE_DOT)
-		{
-			return MarmotCompiler::Failure
-			(
-				MarmotError::GenerateModuleErrorWithContext
-				(
-					"Unexpected token in module declaration.",
-					token.m_line,
-					m_file_name
-				)
-			);
-		}
-
-		module_name.push_back('.');
-		expect_identifier = true;
-		current += 1;
-		SkipWhiteSpace(tokens, current);
-	}
-
-	if (expect_identifier)
-	{
-		return MarmotCompiler::Failure
-		(
-			MarmotError::GenerateModuleErrorWithContext
-			(
-				"Expected identifier after '.' in module declaration.",
-				module_span.m_line,
-				m_file_name
-			)
-		);
-	}
-
-	return module_name;
-}
-
-MarmotResult::Result<ModuleDeclaration> ModuleManager::ExtractModuleDeclaration(const TokenStream& tokens, const std::vector<StatementSpan>& spans) const
-{
-	const MarmotResult::Result<const StatementSpan*> module_span = FindModuleDeclaration(tokens, spans);
-	if (!module_span.HasValue())
-	{
-		return MarmotCompiler::Failure(module_span.Error());
-	}
-
-	MarmotResult::Result<std::string> module_name_result = ExtractModuleName(tokens, *module_span.Value());
-	if (!module_name_result.HasValue())
-	{
-		return MarmotCompiler::Failure(std::move(module_name_result.Error()));
-	}
-
 	std::vector<ModuleExport> all_exports;
 	const auto export_error = [this](std::string_view message, const Token& token)
 	{
@@ -606,17 +396,8 @@ MarmotResult::Result<ModuleDeclaration> ModuleManager::ExtractModuleDeclaration(
 			continue;
 		}
 
-		const Token& visibility_token = tokens[span.m_start];
-		if (visibility_token.m_token_name == Token::Name::EXPORT)
-		{
-			return MarmotCompiler::Failure(CompilerError::WithToken(CompilerStage::Module, "An export list needs a visibility.", visibility_token, m_file_name, m_source_lines, "Write 'public export { ... }' to export to every module, or 'private export { ... }' to export within this module's namespace."));
-		}
-		const VisibilityLevel visibility = visibility_token.m_token_name == Token::Name::PRIVATE ? VisibilityLevel::Private : VisibilityLevel::Public;
-
 		int current = span.m_start + 1;
-		SkipWhiteSpace(tokens, current);
-		const Token& export_token = tokens[current];
-		current += 1;
+		const Token& export_token = tokens[span.m_start];
 		SkipWhiteSpace(tokens, current);
 		const auto at = [&tokens, &span, &current](Token::Name name)
 		{
@@ -643,8 +424,33 @@ MarmotResult::Result<ModuleDeclaration> ModuleManager::ExtractModuleDeclaration(
 				return export_error("Expected identifier in export list.", tokens[current]);
 			}
 
-			all_exports.emplace_back(tokens[current], visibility);
-			current += 1;
+			const Token* name = &tokens[current++];
+			std::string origin;
+			while (at(Token::Name::SINGLE_DOT))
+			{
+				origin.append(name->m_lexeme).push_back('.');
+				current += 1;
+				if (!at(Token::Name::IDENTIFIER_LITERAL))
+				{
+					return export_error("Expected module name after '.'.", tokens[current - 1]);
+				}
+				name = &tokens[current++];
+			}
+			if (at(Token::Name::DOUBLE_COLON))
+			{
+				origin.append(name->m_lexeme);
+				current += 1;
+				if (!at(Token::Name::IDENTIFIER_LITERAL))
+				{
+					return export_error("Expected name after '::'.", tokens[current - 1]);
+				}
+				name = &tokens[current++];
+			}
+			else if (!origin.empty())
+			{
+				return export_error("Expected '::' before the exported name.", *name);
+			}
+			all_exports.emplace_back(*name).m_origin = std::move(origin);
 			SkipWhiteSpace(tokens, current);
 			if (!at(Token::Name::COMMA))
 			{
@@ -669,7 +475,7 @@ MarmotResult::Result<ModuleDeclaration> ModuleManager::ExtractModuleDeclaration(
 		}
 	}
 
-	return ModuleDeclaration(module_name_result.Value(), m_file_name).WithHasModuleDeclaration(true).WithExports(std::move(all_exports));
+	return all_exports;
 }
 
 MarmotResult::Result<std::vector<ModuleManager::SourceImport>> ModuleManager::ExtractImports(const TokenStream& tokens, const std::vector<StatementSpan>& spans) const

@@ -1,0 +1,31 @@
+
+import { Concurrency, DateTime, IO, System }
+
+use Concurrency.
+{
+    TimedReceive
+}
+
+def Show = fn(result: TimedReceive<Text>) -> Unit => match result with
+    case TimedReceive::Received(value) => IO::PrintLine(value)
+    case TimedReceive::Closed() => IO::PrintLine("closed")
+    case TimedReceive::TimedOut() => IO::PrintLine("timed out");
+
+def channel: Channel<Text> = Concurrency::MakeChannel(1);
+
+def deadline = DateTime::NowMonotonicNanos() + 10000000;
+Show(Concurrency::ReceiveUntil(channel, deadline));
+IO::PrintLine("deadline reached=" ++ ((DateTime::NowMonotonicNanos() >= deadline) as Text));
+
+def SendLater = fn(target: Channel<Text>) -> Bool => {
+    System::Sleep(15);
+    Concurrency::Send(target, "received after waiting")
+};
+
+def worker = Concurrency::Spawn(channel, SendLater);
+Show(Concurrency::ReceiveUntil(channel, DateTime::NowMonotonicNanos() + 2000000000));
+Concurrency::JoinedOrPanic(Concurrency::Join(worker));
+Concurrency::Send(channel, "buffered");
+Concurrency::Close(channel);
+Show(Concurrency::ReceiveUntil(channel, 0));
+Show(Concurrency::ReceiveUntil(channel, 0));

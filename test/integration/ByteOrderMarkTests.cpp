@@ -31,7 +31,7 @@ namespace
 TEST_CASE("A byte order mark is not part of the program", "[lexer][source]")
 {
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> executed = MarmotTest::ExecuteSnippet(
-		WithByteOrderMark("module Main\ndef main = fn() -> Int => 0;\n"));
+		WithByteOrderMark("\ndef main = fn() -> Int => 0;\n"));
 
 	REQUIRE(executed.HasValue());
 	CHECK(executed->m_exit_code == 0);

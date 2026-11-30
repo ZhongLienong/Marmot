@@ -1,6 +1,0 @@
-Compilation failed :(
-Parser Error at test/match/failure/range_pattern_visits_nothing.mmt:7
-  |
-7 |     case 5..1..5 => "five"
-  |          ^ This range visits no value, so the pattern can never match.
-  |

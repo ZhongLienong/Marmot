@@ -1,13 +1,20 @@
 #include "support/SourceFixture.h"
 
+#include <filesystem>
 #include <sstream>
 #include <utility>
 
 namespace MarmotTest
 {
+	std::string SnippetPath(std::string file_name)
+	{
+		const std::filesystem::path path(file_name);
+		return path.has_parent_path() ? file_name : (path.stem() / path).generic_string();
+	}
+
 	SourceFixture::SourceFixture(std::string source_code, std::string file_name)
 		: m_source_code(std::move(source_code)),
-		m_file_name(std::move(file_name)),
+		m_file_name(SnippetPath(std::move(file_name))),
 		m_source_lines(SplitSourceLines(m_source_code))
 	{
 	}

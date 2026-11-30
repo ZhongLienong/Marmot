@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/type_declaration/failure/empty_variant_parentheses/empty_variant_parentheses.mmt:3
+  |
+3 | type Status = Empty() | Present(Int);
+  |                    ^ Remove '()' when declaring a union variant with no fields.
+  |

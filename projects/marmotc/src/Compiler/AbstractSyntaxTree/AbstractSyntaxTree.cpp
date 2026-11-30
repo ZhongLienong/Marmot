@@ -496,6 +496,22 @@ MarmotStatement::ExpressionStatement::ExpressionStatement(std::unique_ptr<Marmot
 {
 }
 
+bool MarmotStatement::IsStaticModuleBinding() const
+{
+	if (IsStatement<VariableDefinition>())
+	{
+		const VariableDefinition& definition = GetStatement<VariableDefinition>();
+		return !definition.m_name.IsDiscard() && definition.m_value->IsExpression<MarmotExpression::Function>();
+	}
+	return IsStatement<FunctionDefinition>() || IsStatement<ForeignDefinition>();
+}
+
+bool MarmotStatement::RunsDuringModuleInitialization() const
+{
+	return IsStatement<ExpressionStatement>() || IsStatement<PatternDefinition>()
+		|| (IsStatement<VariableDefinition>() && !IsStaticModuleBinding());
+}
+
 MarmotStatement::VariableDefinition::VariableDefinition(const Token& name, std::unique_ptr<MarmotExpression>&& value, MarmotCompiler::Optional<std::shared_ptr<MarmotType>>&& annotated_type, MarmotCompiler::Optional<BindingId>&& binding)
 	: m_name(name),
 	m_value(std::move(value)),

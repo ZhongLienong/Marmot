@@ -5,6 +5,7 @@
 #include <filesystem>
 
 #include "Support/Optional.h"
+#include "Support/Expected.h"
 
 class ImportResolver
 {
@@ -14,8 +15,6 @@ private:
 public:
 	explicit ImportResolver(const CompilationInputs& inputs);
 
-	MarmotCompiler::Optional<std::filesystem::path> Resolve(const ModuleName& name) const;
-
-private:
-	MarmotCompiler::Optional<std::filesystem::path> FindSource(const std::filesystem::path& path) const;
+	MarmotCompiler::Expected<std::filesystem::path, std::string> Resolve(const ModuleName& name) const;
+	MarmotCompiler::Expected<ModuleName, std::string> NameForDirectory(const std::filesystem::path& directory) const;
 };

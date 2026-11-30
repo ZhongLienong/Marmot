@@ -7,7 +7,7 @@
 
 TEST_CASE("The artifact writer emits deterministic bytes", "[bytecode-artifact]")
 {
-	const MarmotResult::ExecutableDiagnosticsResult compiled = MarmotTest::CompileSnippet("module Main\ndef greeting = \"hello\";\ndef Helper = fn() -> Int => 42;\n");
+	const MarmotResult::ExecutableDiagnosticsResult compiled = MarmotTest::CompileSnippet("\ndef greeting = \"hello\";\ndef Helper = fn() -> Int => 42;\n");
 	REQUIRE(compiled.HasValue());
 	std::ostringstream first;
 	std::ostringstream second;
@@ -19,7 +19,7 @@ TEST_CASE("The artifact writer emits deterministic bytes", "[bytecode-artifact]"
 
 TEST_CASE("Source embedding changes the artifact without changing the executable", "[bytecode-artifact]")
 {
-	const MarmotResult::ExecutableDiagnosticsResult compiled = MarmotTest::CompileSnippet("module Main\ndef greeting = \"hello\";\n");
+	const MarmotResult::ExecutableDiagnosticsResult compiled = MarmotTest::CompileSnippet("\ndef greeting = \"hello\";\n");
 	REQUIRE(compiled.HasValue());
 	std::ostringstream with_sources;
 	std::ostringstream without_sources;

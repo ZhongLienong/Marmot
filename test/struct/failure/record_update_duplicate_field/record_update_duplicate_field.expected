@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/struct/failure/record_update_duplicate_field/record_update_duplicate_field.mmt:16
+   |
+16 |     x = 2
+   |     ^ Field 'x' is assigned more than once in this record update.
+   |

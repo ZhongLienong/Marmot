@@ -1,0 +1,6 @@
+Compilation failed :(
+Module Error at test/prelude/failure/in_place_mutation_removed/in_place_mutation_removed.mmt:6
+  |
+6 | import { Appendable, }
+  |          ^^^^^^^^^^ Could not resolve import: Appendable
+  |

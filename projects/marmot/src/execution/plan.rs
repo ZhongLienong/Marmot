@@ -21,8 +21,6 @@ pub(crate) struct Plan {
     pub(crate) search_paths: Vec<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) module_roots: BTreeMap<String, String>,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) module_files: BTreeMap<String, String>,
     pub(crate) native_libraries: Vec<PlanNativeLibrary>,
 }
 
@@ -293,7 +291,6 @@ fn assemble(
         module_roots: sources.module_roots.iter()
             .map(|(name, path)| (name.clone(), paths::display(path)))
             .collect(),
-        module_files: BTreeMap::new(),
     })
 }
 
@@ -321,14 +318,26 @@ fn entry_plan(
     mode: Mode,
 ) -> Result<(Plan, Vec<String>), String> {
     let entry = paths::absolute(entry);
-    if !entry.is_file() {
-        return Err(format!("no such file: {}", entry.display()));
-    }
-    let entry_directory = entry.parent().map(Path::to_path_buf).unwrap_or_default();
+    let entry_directory = if entry.is_dir() {
+        entry.as_path()
+    } else if entry.is_file() {
+        entry.parent().expect("an absolute file has a parent")
+    } else {
+        return Err(format!("no such module directory or source file: {}", entry.display()));
+    };
     let mut sources = inputs(&entry_directory, environment, compiler, mode)?;
+    if manifest::find_workspace(entry_directory)?.is_none() {
+        sources.search_paths.retain(|path| path != entry_directory);
+        if let Some(parent) = entry_directory.parent() {
+            if !sources.search_paths.iter().any(|path| path == parent) {
+                sources.search_paths.insert(0, parent.to_owned());
+            }
+        }
+    }
+    let plan_entry = if mode == Mode::ReadOnly { &entry } else { entry_directory };
     let plan = assemble(
-        Some(&entry),
-        &entry_directory,
+        Some(plan_entry),
+        entry_directory,
         &mut sources,
         compiler,
         mode,

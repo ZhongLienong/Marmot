@@ -132,15 +132,15 @@ def scenario_check_json_success_finds_imports_through_marmot_path(tree: BuildTre
         temp_dir = Path(temp_dir_raw)
         library_dir = temp_dir / "lib"
         write_text(
-            library_dir / "Support.mmt",
-            "module Support\n"
-            "public export { Value }\n"
+            library_dir / "Support" / "Support.mmt",
+            "\n"
+            "export { Value }\n"
             "def Value = fn() -> Int => 41;\n",
         )
-        main_path = temp_dir / "src" / "Main.mmt"
+        main_path = temp_dir / "src" / "Main" / "Main.mmt"
         write_text(
             main_path,
-            "module Main\n"
+            "\n"
             "import { Support }\n"
             "def main = fn() -> Int => {\n"
             "    def unused = 1;\n"
@@ -177,10 +177,10 @@ def scenario_check_json_success_finds_imports_through_marmot_path(tree: BuildTre
 def scenario_check_json_failure_reports_parser_errors(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-failure-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        source_path = temp_dir / "Broken.mmt"
+        source_path = temp_dir / "Broken" / "Broken.mmt"
         write_text(
             source_path,
-            "module Broken\n"
+            "\n"
             "def value = ;\n",
         )
 
@@ -214,23 +214,23 @@ def scenario_check_reads_only_regular_files(tree: BuildTree) -> None:
     # buffer set failbit: an empty file was "Could not read file to buffer".
     with tempfile.TemporaryDirectory(prefix="marmot-cli-read-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        empty_path = temp_dir / "Empty.mmt"
+        empty_path = temp_dir / "Empty" / "Empty.mmt"
         write_text(empty_path, "")
         empty = run_marmot(tree, ["check", str(empty_path)], env_overrides={"MARMOT_PATH": None})
         empty_output = empty.stdout + empty.stderr
-        assert_condition(empty.returncode != 0 and "Module declaration required" in empty_output, f"check_reads_only_regular_files: an empty file should reach the module check:\n{empty_output}")
+        assert_condition(empty.returncode == 0, f"check_reads_only_regular_files: an empty file should reach the module check:\n{empty_output}")
 
-        directory_path = temp_dir / "Folder.mmt"
+        directory_path = temp_dir / "Folder"
         directory_path.mkdir()
         directory = run_marmot(tree, ["check", str(directory_path)], env_overrides={"MARMOT_PATH": None})
         directory_output = directory.stdout + directory.stderr
-        assert_condition(directory.returncode != 0 and "Could not open file" in directory_output, f"check_reads_only_regular_files: a directory should not open:\n{directory_output}")
+        assert_condition(directory.returncode != 0 and "contains no .mmt files" in directory_output, f"check_reads_only_regular_files: an empty module directory should be rejected:\n{directory_output}")
 
 
 def scenario_diagnostics_go_to_stderr_in_colour_only_when_asked(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-stderr-") as temp_dir_raw:
-        source_path = Path(temp_dir_raw) / "Broken.mmt"
-        write_text(source_path, "module Broken\ndef value = ;\n")
+        source_path = Path(temp_dir_raw) / "Broken" / "Broken.mmt"
+        write_text(source_path, "\ndef value = ;\n")
         captured = run_marmot(tree, ["check", str(source_path)], env_overrides={"MARMOT_PATH": None, "NO_COLOR": None, "CLICOLOR_FORCE": None})
         assert_condition(captured.returncode != 0 and captured.stdout == "", f"diagnostics should not go to stdout:\n{captured.stdout}")
         assert_condition("Parser Error" in captured.stderr and "\x1b[" not in captured.stderr, f"captured stderr should carry the error without colour:\n{captured.stderr}")
@@ -277,8 +277,8 @@ def scenario_help_lists_new_commands(tree: BuildTree) -> None:
 
 def scenario_analyze_always_returns_json(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-analyze-") as temp_dir:
-        source = Path(temp_dir) / "Main.mmt"
-        write_text(source, "module Main\ndef value = 1;\n")
+        source = Path(temp_dir) / "Main" / "Main.mmt"
+        write_text(source, "\ndef value = 1;\n")
         request = json.dumps({"plan": {"version": 1, "entry": str(source)}, "sources": {}})
 
         completed = run_marmot(tree, ["analyze"], input_text=request)
@@ -299,8 +299,8 @@ def scenario_emit_ir_feature(tree: BuildTree) -> None:
 
     with tempfile.TemporaryDirectory(prefix="marmot-cli-emit-ir-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        source_path = temp_dir / "Backend.mmt"
-        write_text(source_path, "module Backend\ndef value = 1 + 2;\n")
+        source_path = temp_dir / "Backend" / "Backend.mmt"
+        write_text(source_path, "\ndef value = 1 + 2;\n")
 
         emitted = run_marmot(tree, ["check", str(source_path), "--emit-ir"], env_overrides={"MARMOT_PATH": None})
         assert_condition(
@@ -309,8 +309,8 @@ def scenario_emit_ir_feature(tree: BuildTree) -> None:
         )
 
         # Lowering reports its diagnostics under its own stage.
-        unsupported_path = temp_dir / "Unsupported.mmt"
-        write_text(unsupported_path, "module Unsupported\nforeign \"MARMOT_FFI_Nope\" Nope: fn() -> Unit;\n")
+        unsupported_path = temp_dir / "Unsupported" / "Unsupported.mmt"
+        write_text(unsupported_path, "\nforeign \"MARMOT_FFI_Nope\" Nope: fn() -> Unit;\n")
         unsupported = run_marmot(tree, ["check", str(unsupported_path), "--format", "json"], env_overrides={"MARMOT_PATH": None})
         errors = require_report(parse_command_json("emit_ir_feature", unsupported), "emit_ir_feature")["errors"]
         assert_condition(unsupported.returncode != 0, "check should fail on an unknown builtin.")
@@ -337,8 +337,8 @@ def scenario_emit_ast_feature(tree: BuildTree) -> None:
 
     with tempfile.TemporaryDirectory(prefix="marmot-cli-emit-ast-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        source_path = temp_dir / "Tree.mmt"
-        write_text(source_path, "module Tree\ndef value = 1 + 2;\n")
+        source_path = temp_dir / "Tree" / "Tree.mmt"
+        write_text(source_path, "\ndef value = 1 + 2;\n")
 
         emitted = run_marmot(tree, ["check", str(source_path), "--emit-ast"], env_overrides={"MARMOT_PATH": None})
         assert_condition(
@@ -360,10 +360,10 @@ def scenario_emit_ast_feature(tree: BuildTree) -> None:
 def scenario_marmotvm_runs_what_marmotc_built(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-run-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        source_path = temp_dir / "Main.mmt"
+        source_path = temp_dir / "Main" / "Main.mmt"
         write_text(
             source_path,
-            "module Main\n"
+            "\n"
             "def main = fn() -> Int => 0;\n",
         )
         program = temp_dir / "Main.mmc"
@@ -387,7 +387,7 @@ def scenario_marmotvm_runs_what_marmotc_built(tree: BuildTree) -> None:
         assert_condition(refused.returncode == 0 and refused.stdout == captured.stdout, f"NO_COLOR should win over CLICOLOR_FORCE:\n{refused.stdout}{refused.stderr}")
 
         # A runtime error is the run's report and its exit status.
-        write_text(source_path, "module Main\ndef xs = [1];\ndef x = xs[5];\n")
+        write_text(source_path, "\ndef xs = [1];\ndef x = xs[5];\n")
         run_marmot(tree, ["build", str(source_path), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": None})
         failed = run_vm(tree, ["run", str(program), "--format", "json"])
         payload = parse_command_json("marmotvm_runs_what_marmotc_built", failed)
@@ -398,10 +398,10 @@ def scenario_marmotvm_runs_what_marmotc_built(tree: BuildTree) -> None:
 def scenario_marmotvm_passes_program_arguments(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-arguments-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        source_path = temp_dir / "Main.mmt"
+        source_path = temp_dir / "Main" / "Main.mmt"
         write_text(
             source_path,
-            "module Main\n"
+            "\n"
             'import { IO, System, TextUtil }\n'
             "def given = System::Arguments();\n"
             'IO::PrintLine((#given as Text) ++ " [" ++ TextUtil::Join(given, "|") ++ "]");\n',
@@ -427,7 +427,7 @@ def scenario_cooperative_workers(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-cooperative-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
         program = temp_dir / "Main.mmc"
-        spin = REPO_ROOT / "test" / "concurrency" / "success" / "worker_cancel_spin.mmt"
+        spin = REPO_ROOT / "test" / "concurrency" / "success" / "worker_cancel_spin" / "worker_cancel_spin.mmt"
         built = run_marmot(tree, ["build", str(spin), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": str(PRELUDE_DIR)})
         assert_condition(built.returncode == 0, f"build: {built.stdout}{built.stderr}")
         cooperative = ["run", str(program), "--cooperative-workers"]
@@ -435,10 +435,10 @@ def scenario_cooperative_workers(tree: BuildTree) -> None:
         assert_condition(cancelled.returncode == 0 and cancelled.stdout.rstrip() == "spin worker cancelled",
                          f"cooperative cancellation: {cancelled.stdout}{cancelled.stderr}")
 
-        source = temp_dir / "Main.mmt"
+        source = temp_dir / "Main" / "Main.mmt"
         write_text(
             source,
-            "module Main\n"
+            "\n"
             'import { Concurrency, IO, System }\n'
             'foreign "MARMOT_FFI_GetEnv" GetEnvRaw: fn(Text) -> Text from "marmotstdlib";\n'
             'foreign "MARMOT_FFI_GetLastSystemErrorKind" ErrorKind: fn() -> Int from "marmotstdlib";\n'
@@ -465,7 +465,7 @@ def scenario_cooperative_workers(tree: BuildTree) -> None:
 
         write_text(
             source,
-            "module Main\n"
+            "\n"
             'import { Concurrency, System, TextUtil }\n'
             "def Park = fn(ch: Channel<Int>, text: Text) -> Int => {\n"
             "    Concurrency::Send(ch, TextUtil::Length(text));\n"
@@ -493,7 +493,7 @@ def scenario_cooperative_processes(tree: BuildTree) -> None:
             ("prelude/success/run_process", "prelude_run_process: PASS"),
         )
         for fixture, expected in fixtures:
-            source = REPO_ROOT / "test" / (fixture + ".mmt")
+            source = REPO_ROOT / "test" / fixture / (Path(fixture).name + ".mmt")
             built = run_marmot(tree, ["build", str(source), "-o", str(program), "--quiet"], env_overrides={"MARMOT_PATH": str(PRELUDE_DIR)})
             assert_condition(built.returncode == 0, f"{fixture}: {built.stdout}{built.stderr}")
             completed = run_vm(tree, ["run", str(program), "--cooperative-workers"])
@@ -531,10 +531,10 @@ def scenario_marmotvm_command_line(tree: BuildTree) -> None:
 def scenario_build_command_compiles_without_running(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-build-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        source_path = temp_dir / "Main.mmt"
+        source_path = temp_dir / "Main" / "Main.mmt"
         write_text(
             source_path,
-            "module Main\n"
+            "\n"
             "def main = fn() -> Int => 13;\n",
         )
 
@@ -568,14 +568,14 @@ def scenario_build_command_compiles_without_running(tree: BuildTree) -> None:
         # --deps lists what the program was built from: the entry and its imports.
         deps = temp_dir / "Main.deps"
         write_text(
-            temp_dir / "lib" / "Support.mmt",
-            "module Support\n"
-            "public export { Value }\n"
+            temp_dir / "lib" / "Support" / "Support.mmt",
+            "\n"
+            "export { Value }\n"
             "def Value = fn() -> Int => 1;\n",
         )
         write_text(
             source_path,
-            "module Main\n"
+            "\n"
             "import { Support }\n"
             "def main = fn() -> Int => Support::Value();\n",
         )
@@ -596,9 +596,9 @@ def scenario_native_library_loads_only_to_run(tree: BuildTree) -> None:
         temp_dir = Path(temp_dir_raw)
         package_dir = temp_dir / "Native"
         write_text(
-            package_dir / "Native.mmt",
-            "module Native\n"
-            "public export { Answer }\n"
+            package_dir / "Native" / "Native.mmt",
+            "\n"
+            "export { Answer }\n"
             "foreign \"native_answer\" Answer : fn() -> Int from \"native_stub\";\n",
         )
         test_libraries = [path for path in tree.compiler.parent.glob("*marmot_test_native*")
@@ -614,8 +614,8 @@ def scenario_native_library_loads_only_to_run(tree: BuildTree) -> None:
         stub.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(test_libraries[0], stub)
         write_text(
-            temp_dir / "app" / "Main.mmt",
-            "module Main\n"
+            temp_dir / "app" / "Main" / "Main.mmt",
+            "\n"
             "import { Native }\n"
             "def main = fn() -> Int => 0;\n",
         )
@@ -624,7 +624,7 @@ def scenario_native_library_loads_only_to_run(tree: BuildTree) -> None:
             plan_path,
             json.dumps({
                 "version": 1,
-                "entry": "app/Main.mmt",
+                "entry": "app/Main",
                 "search_paths": ["Native"],
                 "native_libraries": [{"name": "native_stub", "thread_safe": True}],
             }),
@@ -648,10 +648,10 @@ def scenario_native_library_loads_only_to_run(tree: BuildTree) -> None:
         # Without --library-path nothing says where the library is: the program still
         # compiles, and the run stops because the library is not found.
         unplanned_env = {"MARMOT_PATH": str(package_dir), "MARMOT_LIBRARY_PATH": None}
-        unplanned_check = run_marmot(tree, ["check", str(temp_dir / "app" / "Main.mmt"), "--format", "json"], env_overrides=unplanned_env)
+        unplanned_check = run_marmot(tree, ["check", str(temp_dir / "app" / "Main" / "Main.mmt"), "--format", "json"], env_overrides=unplanned_env)
         assert_condition(unplanned_check.returncode == 0, f"Without a plan, the program should still compile: {unplanned_check.stdout}{unplanned_check.stderr}")
         unplanned_program = temp_dir / "Unplanned.mmc"
-        run_marmot(tree, ["build", str(temp_dir / "app" / "Main.mmt"), "-o", str(unplanned_program), "--quiet"], env_overrides=unplanned_env)
+        run_marmot(tree, ["build", str(temp_dir / "app" / "Main" / "Main.mmt"), "-o", str(unplanned_program), "--quiet"], env_overrides=unplanned_env)
         unplanned = run_vm(tree, ["run", str(unplanned_program), "--format", "json"], env_overrides=unplanned_env)
         unplanned_report = require_report(parse_command_json("native_library_loads_only_to_run", unplanned), "native_library_loads_only_to_run")
         assert_condition(unplanned.returncode != 0, "Without a plan, the run should not find the library.")
@@ -664,27 +664,27 @@ def scenario_plan_replaces_discovery(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-plan-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
         write_text(
-            temp_dir / "src" / "Main.mmt",
-            "module Main\n"
+            temp_dir / "src" / "Main" / "Main.mmt",
+            "\n"
             "import { Greeting }\n"
             "def main = fn() -> Int => Greeting::Answer();\n",
         )
         write_text(
-            temp_dir / "lib" / "Greeting.mmt",
-            "module Greeting\n"
-            "public export { Answer }\n"
+            temp_dir / "lib" / "Greeting" / "Greeting.mmt",
+            "\n"
+            "export { Answer }\n"
             "def Answer = fn() -> Int => 0;\n",
         )
         # A decoy that would satisfy the import if MARMOT_PATH were read.
         write_text(
-            temp_dir / "decoy" / "Greeting.mmt",
-            "module Greeting\n"
+            temp_dir / "decoy" / "Greeting" / "Greeting.mmt",
+            "\n"
             "def broken = ;\n",
         )
         plan_path = temp_dir / "plan.json"
         write_text(
             plan_path,
-            json.dumps({"version": 1, "entry": "src/Main.mmt", "search_paths": ["lib"]}),
+            json.dumps({"version": 1, "entry": "src/Main", "search_paths": ["src", "lib"]}),
         )
         env = {"MARMOT_PATH": str(temp_dir / "decoy")}
 
@@ -697,10 +697,10 @@ def scenario_plan_replaces_discovery(tree: BuildTree) -> None:
         assert_condition(built.returncode == 0, f"plan_replaces_discovery: build --plan failed: {built.stdout}{built.stderr}")
         assert_condition((temp_dir / "src" / "Main.mmc").exists(), "plan_replaces_discovery: build --plan should write src/Main.mmc beside the entry.")
 
-        both = run_marmot(tree, ["check", str(temp_dir / "src" / "Main.mmt"), "--plan", str(plan_path)], env_overrides=env)
+        both = run_marmot(tree, ["check", str(temp_dir / "src" / "Main" / "Main.mmt"), "--plan", str(plan_path)], env_overrides=env)
         assert_condition(both.returncode != 0 and "not both" in both.stdout + both.stderr, f"plan_replaces_discovery: a file and --plan together should be refused: {both.stdout}{both.stderr}")
 
-        write_text(plan_path, json.dumps({"version": 1, "entry": "src/Main.mmt", "serach_paths": ["lib"]}))
+        write_text(plan_path, json.dumps({"version": 1, "entry": "src/Main", "serach_paths": ["lib"]}))
         misspelt = run_marmot(tree, ["check", "--plan", str(plan_path)], env_overrides=env)
         output = misspelt.stdout + misspelt.stderr
         assert_condition(misspelt.returncode != 0, "plan_replaces_discovery: a misspelt plan member should fail.")
@@ -710,10 +710,10 @@ def scenario_plan_replaces_discovery(tree: BuildTree) -> None:
 def scenario_fmt_check_and_write(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-fmt-") as temp_dir_raw:
         temp_dir = Path(temp_dir_raw)
-        source_path = temp_dir / "Main.mmt"
+        source_path = temp_dir / "Main" / "Main.mmt"
         write_text(
             source_path,
-            "module Main\n"
+            "\n"
             "// comment\n"
             "def main = fn()->Int=>0; // trailing\n",
         )
@@ -737,7 +737,7 @@ def scenario_fmt_check_and_write(tree: BuildTree) -> None:
         assert_condition(check_after_payload.get("changedCount") == 0, f"Expected no changed files after write, got: {check_after_payload}")
 
         # Several paths in one call: a file and a directory, checked together.
-        write_text(temp_dir / "lib" / "Lib.mmt", "module Lib\ndef x = fn()->Int=>1;\n")
+        write_text(temp_dir / "lib" / "Lib" / "Lib.mmt", "\ndef x = fn()->Int=>1;\n")
         several = run_marmot(tree, ["fmt", str(source_path), str(temp_dir / "lib"), "--check", "--format", "json"], env_overrides={"MARMOT_PATH": None})
         several_payload = parse_command_json("fmt_several_paths", several)
         assert_condition(several.returncode != 0, "fmt_several_paths: the unformatted file in lib should fail the check.")
@@ -787,7 +787,7 @@ def scenario_profile_features(tree: BuildTree) -> None:
             assert_condition(requested.returncode != 0 and "requires a" in requested.stderr,
                              f"Unavailable instrumentation must report its required profile: {requested}")
 
-    source = str(REPO_ROOT / "format" / "mmc" / "sources" / "control.mmt")
+    source = str(REPO_ROOT / "format" / "mmc" / "sources" / "control" / "control.mmt")
     with tempfile.TemporaryDirectory(prefix="marmot-profile-") as directory:
         artifact = Path(directory) / "program.mmc"
         args = ["build", source, "-o", str(artifact), "--quiet"]
@@ -810,22 +810,23 @@ def scenario_compiler_parallelism(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-jobs-") as raw:
         directory = Path(raw)
         sources = {
-            "Shared.mmt": ("module Shared\npublic export { Identity, Middle, Shade, Base }\n"
+            "Shared.mmt": ("export { Identity, Middle, Shade, Base }\n"
                            'foreign "MARMOT_FFI_ArraySlice" ArraySlice: fn(Array<T>, Int, Int) -> Array<T>;\n'
                            "def Identity = fn<T>(value: T) -> T => value;\n"
                            "def Middle = fn<T>(items: Array<T>) -> Array<T> => ArraySlice(items, 1, #items - 1);\n"
                            "type Shade = Light | Dark(Int);\ndef Base = 20;\n"),
-            "Facade.mmt": 'module Facade\nimport { Shared }\npublic export { Identity, Middle, Shade, Base }\n',
-            "Left.mmt": ('module Left\nimport { Facade }\npublic export { Value }\n'
+            "Facade.mmt": ('import { Shared }\n'
+                           'export { Shared::Identity, Shared::Middle, Shared::Shade, Shared::Base }\n'),
+            "Left.mmt": ('import { Facade }\nexport { Value }\n'
                          'def Value = Facade::Identity(Facade::Base);\n'),
-            "Right.mmt": ('module Right\nimport { Facade }\npublic export { Value }\n'
+            "Right.mmt": ('import { Facade }\nexport { Value }\n'
                           'def items = Facade::Middle([0, 22, 0]);\ndef shade = Facade::Shade::Dark(items[0]);\n'
                           'def Value = Facade::Identity(items[0]);\n'),
-            "Main.mmt": 'module Main\nimport { Left, Right }\ndef result = Left::Value + Right::Value;\n',
+            "Main.mmt": 'import { Left, Right }\ndef result = Left::Value + Right::Value;\n',
         }
         for name, source in sources.items():
-            write_text(directory / name, source)
-        entry = directory / "Main.mmt"
+            write_text(directory / Path(name).stem / name, source)
+        entry = directory / "Main" / "Main.mmt"
         artifact = directory / "program.mmc"
         expected = None
         expected_ir = None
@@ -855,8 +856,8 @@ def scenario_compiler_parallelism(tree: BuildTree) -> None:
             assert_condition(missing.returncode != 0 and "Missing value for --jobs" in missing.stdout + missing.stderr,
                              f"missing --jobs value: {missing}")
 
-        write_text(directory / "Broken.mmt", "module Broken\ndef value = ;\n")
-        failed = run_marmot(tree, ["check", str(directory / "Broken.mmt"), "--jobs", "1", "--timings", "--format", "json"],
+        write_text(directory / "Broken" / "Broken.mmt", "\ndef value = ;\n")
+        failed = run_marmot(tree, ["check", str(directory / "Broken" / "Broken.mmt"), "--jobs", "1", "--timings", "--format", "json"],
                             {"MARMOT_PATH": None})
         assert_condition(failed.returncode != 0 and not json.loads(failed.stdout)["success"] and "Compilation timings" in failed.stderr,
                          f"timings must preserve failed compilation reports: {failed}")
@@ -864,11 +865,11 @@ def scenario_compiler_parallelism(tree: BuildTree) -> None:
 
 def scenario_typed_line_input_distinguishes_blank_lines_from_eof(tree: BuildTree) -> None:
     with tempfile.TemporaryDirectory(prefix="marmot-cli-stdin-") as folder:
-        main_path = Path(folder) / "Main.mmt"
+        main_path = Path(folder) / "Main" / "Main.mmt"
         artifact = main_path.with_suffix(".mmc")
         write_text(
             main_path,
-            """module Main
+            """
 import { IO, Option, Result }
 use Option.{Option}
 use Result.{Result}

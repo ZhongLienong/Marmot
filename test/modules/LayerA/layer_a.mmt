@@ -1,0 +1,7 @@
+// Layer A in complex dependency chain
+
+export { process }
+
+import { LayerB }
+
+def process = fn(x: Int) -> Int => LayerB::transform(x);

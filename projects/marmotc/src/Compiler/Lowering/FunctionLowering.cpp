@@ -521,7 +521,7 @@ Lowering::Lowered Lowering::FunctionLowering::LowerFunction(const MarmotExpressi
 	}
 	const TypeRef closure_type = ClosureType(Concrete(function.m_type_data));
 	const MarmotType::FunctionType& signature = closure_type->GetType<MarmotType::FunctionType>();
-	const MarmotIRFunctionId id = m_owner.NewFunction(std::format("Anonymous Function at line: {}", line), signature.m_return_type, m_specialization);
+	const MarmotIRFunctionId id = m_owner.NewFunction(std::format("Anonymous Function at line: {}", line), signature.m_return_type, m_specialization, function.m_function_keyword.m_file_name);
 	FunctionLowering child(m_owner, id, m_specialization, this, function.m_params.Function());
 	return child.LowerBody(signature.m_param_types, function.m_params, *function.m_body)
 		.AndThen([&]() { return MakeClosure(child, closure_type, line); });
@@ -548,7 +548,7 @@ Lowering::Lowered Lowering::FunctionLowering::LowerGenericLambda(const MarmotExp
 
 	const TypeRef closure_type = ClosureType(type);
 	const MarmotType::FunctionType& signature = closure_type->GetType<MarmotType::FunctionType>();
-	const MarmotIRFunctionId id = m_owner.NewFunction(std::move(name), signature.m_return_type, specialization);
+	const MarmotIRFunctionId id = m_owner.NewFunction(std::move(name), signature.m_return_type, specialization, function.m_function_keyword.m_file_name);
 	FunctionLowering child(m_owner, id, specialization, this, function.m_params.Function(), std::move(generic_lambda));
 	return child.LowerBody(signature.m_param_types, function.m_params, *function.m_body)
 		.AndThen([&]() { return MakeClosure(child, closure_type, line); });
@@ -629,7 +629,7 @@ MarmotCompiler::Expected<MarmotIRFunctionId, CompilerError> Lowering::FunctionLo
 	MethodResolutionMap methods = m_owner.m_resolver.ResolveConstraints(info.m_constraints, types);
 	const Specialization& specialization = m_owner.m_specializations.emplace_back(std::move(types), std::move(methods), source_module);
 
-	const MarmotIRFunctionId id = m_owner.NewFunction(signature, return_type, specialization);
+	const MarmotIRFunctionId id = m_owner.NewFunction(signature, return_type, specialization, info.m_source_file);
 	m_owner.m_specialized_functions.emplace(cache_key, id);
 	m_owner.m_specializations_by_arguments.emplace(signature, id);
 	FunctionLowering child(m_owner, id, specialization, nullptr, info.m_params.Function());
@@ -659,7 +659,7 @@ Lowering::Lowered Lowering::FunctionLowering::LowerForeignValue(const MarmotExpr
 	const Token& name = declaration.m_name;
 	const TypeRef closure_type = ClosureType(type);
 	const MarmotType::FunctionType& signature = closure_type->GetType<MarmotType::FunctionType>();
-	const MarmotIRFunctionId id = m_owner.NewFunction(std::format("foreign {}", name.m_lexeme), signature.m_return_type, m_specialization);
+	const MarmotIRFunctionId id = m_owner.NewFunction(std::format("foreign {}", name.m_lexeme), signature.m_return_type, m_specialization, name.m_file_name);
 	FunctionLowering child(m_owner, id, m_specialization, this, nullptr);
 	std::vector<MarmotIRValueId> arguments;
 	for (const TypeRef& parameter_type : signature.m_param_types)

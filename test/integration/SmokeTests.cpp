@@ -10,7 +10,7 @@
 TEST_CASE("The Marmot libraries link into the unit test target", "[smoke]")
 {
 	std::string source_code =
-		"module Main\n"
+		"\n"
 		"\n"
 		"def main = fn() -> Int => 0;\n";
 

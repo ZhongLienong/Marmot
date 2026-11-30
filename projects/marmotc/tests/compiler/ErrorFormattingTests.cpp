@@ -285,7 +285,7 @@ TEST_CASE("Machine-readable errors serialize location and code metadata", "[comp
 TEST_CASE("Compiler report preserves static-analyzer warning metadata on successful compile", "[compiler][warning][report]")
 {
 	const std::string source_code =
-		R"(module CompileWarning
+		R"(
 def Compute = fn() -> Int => {
 	def used = 1;
 	def unused = 2;

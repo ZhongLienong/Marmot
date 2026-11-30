@@ -1,4 +1,0 @@
-module ChannelSendRequiresTransferable
-import { Concurrency }
-
-def Forward = fn<T>(ch: Channel<T>, value: T) -> Bool => Concurrency::Send(ch, value);

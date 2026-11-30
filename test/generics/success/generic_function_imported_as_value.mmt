@@ -1,9 +1,0 @@
-module GenericFunctionImportedAsValue
-// Test: a generic function imported from another module, passed as a value,
-// is specialized in the importing module for the type it is passed at.
-
-import { IO, GenericFunctionValueLibrary }
-
-def apply = fn(f: fn(Int) -> Int, v: Int) -> Int => f(v);
-
-IO::PrintLine(apply(GenericFunctionValueLibrary::Identity, 5) as Text);

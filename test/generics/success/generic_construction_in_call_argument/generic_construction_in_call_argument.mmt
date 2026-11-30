@@ -1,0 +1,50 @@
+
+// The prelude's bucket tables pass a typed array followed by a construction
+// that needs its element type. See constructor_inference_from_later_argument.mmt
+// for the reverse order.
+
+import { IO, ArrayUtil, }
+
+type Slot<K, V> = Empty | Occupied(K, V);
+
+type Bag<T> =
+{
+    items: Array<T>
+};
+
+def AppendTo = fn<T>(items: Array<T>, value: T) -> Array<T> => ArrayUtil::WithAppended(items, value);
+
+// The deciding argument comes first and is concrete.
+def slots: Array<Slot<Int, Text>> = [];
+
+def slots_with_empty = AppendTo(slots, Slot::Empty());
+
+def slots_filled = AppendTo(slots_with_empty, Slot::Occupied(1, "one"));
+
+IO::PrintLine("slots: " ++ (#slots_filled as Text));
+
+// The same call inside a generic function, where the deciding argument is generic in the
+// enclosing definition rather than concrete.
+def FillGeneric = fn<K, V>(bucket: Array<Slot<K, V>>) -> Array<Slot<K, V>> =>
+{
+    AppendTo(bucket, Slot::Empty())
+};
+
+def texts: Array<Slot<Text, Int>> = [];
+
+def texts_once = FillGeneric(texts);
+IO::PrintLine("generic: " ++ (#texts_once as Text));
+
+def texts_twice = FillGeneric(texts_once);
+IO::PrintLine("generic again: " ++ (#texts_twice as Text));
+
+// The construction is nested inside another generic instantiation in argument position.
+def bags: Array<Bag<Slot<Int, Text>>> = [];
+
+def bags_filled = AppendTo(bags, Bag([Slot::Empty()]));
+
+IO::PrintLine("bags: " ++ (#bags_filled as Text) ++ " inner " ++ (#(bags_filled[0].items) as Text));
+
+match slots_filled[1] with
+    case Slot::Occupied(k, v) => IO::PrintLine("occupied: " ++ (k as Text) ++ "/" ++ v)
+    case Slot::Empty() => IO::PrintLine("empty");

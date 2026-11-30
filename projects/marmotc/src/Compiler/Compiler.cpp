@@ -47,15 +47,16 @@ namespace
 		MarmotProgramTree m_ast;
 		ModuleExports m_exports;
 		std::vector<CompilerWarning> m_warnings;
+		std::string m_initialization_file;
 	};
 
 	struct ModuleCompilationInput
 	{
 		BuildGraph::BuildNode m_source;
-		MarmotCompiler::Optional<ModuleDeclaration> m_declaration;
+		ModuleDeclaration m_declaration;
 		std::vector<std::shared_ptr<const ModuleExportMetadata>> m_dependencies;
 
-		ModuleCompilationInput(BuildGraph::BuildNode source, MarmotCompiler::Optional<ModuleDeclaration> declaration, std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies)
+		ModuleCompilationInput(BuildGraph::BuildNode source, ModuleDeclaration declaration, std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies)
 			: m_source(std::move(source)),
 			m_declaration(std::move(declaration)),
 			m_dependencies(std::move(dependencies))
@@ -102,39 +103,62 @@ namespace
 			[&input](ModuleImportConflict conflict)
 			{
 				const BuildGraph::BuildNode& source = input.m_source;
-				return CompilerError::WithToken(CompilerStage::Module, conflict.m_message,
-					source.m_import_tokens.at(source.m_dependencies.at(conflict.m_dependency_index)), source.m_file_name, source.m_source_lines);
+				const Token& token = source.m_import_tokens.at(source.m_dependencies.at(conflict.m_dependency_index));
+				const ModuleSourceFile& file = *std::ranges::find(source.m_sources, token.m_file_name, &ModuleSourceFile::m_file_name);
+				return CompilerError::WithToken(CompilerStage::Module, conflict.m_message, token, file.m_file_name, file.m_source_lines);
 			}
 		);
 	}
 
-	static MarmotResult::DiagnosticsResult<ParsedModule> ParseModule(TokenStream&& tokens, const std::string& file_path, const std::vector<std::string>& module_source_lines, const ModuleImports& import_context, const std::vector<UseImport>& use_imports, const ModuleDeclaration* module_decl)
+	static MarmotResult::DiagnosticsResult<ParsedModule> ParseModule(ModuleCompilationInput& input, const ModuleImports& import_context)
 	{
-		Parser parser(std::move(tokens), file_path, module_source_lines, import_context, use_imports, module_decl);
-		MarmotResult::ParserResult ast = parser.Parse();
+		BuildGraph::BuildNode& source = input.m_source;
+		const ModuleDeclaration& declaration = input.m_declaration;
+		std::vector<ModuleImports> file_imports;
+		for (const ModuleSourceFile& file : source.m_sources)
+		{
+			std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies;
+			for (const auto& dependency : input.m_dependencies)
+			{
+				if (std::ranges::any_of(file.m_imports, [&](const ModuleName& name) { return name.Spelling() == dependency->m_module_name; }))
+				{
+					dependencies.push_back(dependency);
+				}
+			}
+			// The complete dependency set was already checked for conflicting instances.
+			file_imports.push_back(ModuleImports::Collect(dependencies).Value());
+		}
+		Parser parser(TokenStream{}, source.m_file_name, source.m_sources.front().m_source_lines, import_context, {}, &declaration);
+		MarmotResult::ParserResult ast = parser.ParseFiles(source.m_sources, file_imports);
 		if (!ast.HasValue())
 		{
 			return MarmotCompiler::Failure(std::move(ast.Error()));
 		}
 
 		std::unordered_set<std::string> export_set_for_types;
-		if (module_decl)
+		for (const ModuleExport& exported : declaration.Exports())
 		{
-			for (const ModuleExport& exp : module_decl->Exports())
-			{
-				export_set_for_types.insert(exp.m_symbol_name);
-			}
+			export_set_for_types.insert(exported.m_symbol_name);
 		}
 
-		TypeChecker::TypeEnvironment type_signatures = TypeChecker::ExtractTypeSignatures(ast.Value(), module_decl ? &export_set_for_types : nullptr);
+		TypeChecker::TypeEnvironment type_signatures = TypeChecker::ExtractTypeSignatures(ast.Value(), &export_set_for_types);
 
 		std::vector<CompilerWarning> warnings = parser.GetWarnings();
+		std::unordered_set<std::string> local_classes;
+		for (const auto& statement : *ast)
+		{
+			if (statement->IsStatement<MarmotStatement::Class>())
+			{
+				local_classes.insert(statement->GetStatement<MarmotStatement::Class>().m_name.m_lexeme);
+			}
+		}
 
 		return ParsedModule
 		{
 			std::move(*ast),
-			ModuleExports(module_decl, file_path, std::move(type_signatures), parser.GetTypeclassMetadata()),
-			std::move(warnings)
+			ModuleExports(declaration, source.m_file_name, std::move(type_signatures), parser.GetTypeclassMetadata(), std::move(local_classes)),
+			std::move(warnings),
+			parser.InitializationFile()
 		};
 	}
 
@@ -191,6 +215,12 @@ namespace
 		MarmotResult::CompiledModuleReportResult Compile(ModuleCompilationInput input, const ExportPublisher& publish) const
 		{
 			const std::string& file_path = input.m_source.m_file_name;
+			std::vector<MarmotDiagnostics::SourceFile> diagnostic_sources;
+			for (const ModuleSourceFile& source : input.m_source.m_sources)
+			{
+				diagnostic_sources.push_back({ source.m_file_name, source.m_source_lines });
+			}
+			const MarmotDiagnostics::SourceFileScope source_scope(diagnostic_sources);
 			MarmotResult::CompilerWarnings warnings;
 			// Only reporting and timing span phases; each phase owns its result.
 			const auto run_stage = [&]<typename Fn>(std::string_view name, CompilationTimings::Phase phase, Fn&& run)
@@ -223,12 +253,6 @@ namespace
 			{
 				return MarmotCompiler::Failure(std::move(imports.Error()));
 			}
-			const std::vector<std::string> source_lines = [&]()
-			{
-				CompilationTimings::Timer timer(m_options.m_timings, CompilationTimings::Phase::SourceLines);
-				return std::move(input.m_source.m_source_lines);
-			}();
-			const std::vector<int> doc_comment_lines = std::move(input.m_source.m_tokens).TakeDocCommentLines();
 
 			MarmotResult::ReportResult<ParsedModule> parsed = run_stage
 			(
@@ -236,8 +260,7 @@ namespace
 				CompilationTimings::Phase::Parsing,
 				[&]()
 				{
-					const ModuleDeclaration* declaration = input.m_declaration.HasValue() ? &*input.m_declaration : nullptr;
-					return ParseModule(std::move(input.m_source.m_tokens), file_path, source_lines, *imports, input.m_source.m_use_imports, declaration)
+					return ParseModule(input, *imports)
 						.Transform
 						(
 							[&warnings](ParsedModule module)
@@ -252,6 +275,11 @@ namespace
 			{
 				return MarmotCompiler::Failure(std::move(parsed.Error()));
 			}
+			const std::string& init_path = parsed->m_initialization_file;
+			const ModuleSourceFile& initialization = init_path.empty() ? input.m_source.m_sources.front()
+				: *std::ranges::find(input.m_source.m_sources, init_path, &ModuleSourceFile::m_file_name);
+			input.m_source.m_file_name = initialization.m_file_name;
+			const std::vector<std::string>& source_lines = initialization.m_source_lines;
 			MarmotResult::ReportResult<TypeCheckedModule> checked = run_stage("type checker", CompilationTimings::Phase::TypeChecking, [&]()
 			{
 				return TypeCheckModule(std::move(parsed).Value(), file_path, source_lines, *imports);
@@ -279,7 +307,12 @@ namespace
 			MarmotCompiler::Optional<ModuleDefinitions> definitions;
 			if (!m_options.m_emit_bytecode)
 			{
-				definitions = ModuleDefinitions::Collect(checked->m_ast, checked->m_exports.ModuleName(), checked->m_generic_parameter_names, doc_comment_lines);
+				DocumentationLines documentation;
+				for (ModuleSourceFile& source : input.m_source.m_sources)
+				{
+					documentation.emplace(source.m_file_name, std::move(source.m_tokens).TakeDocCommentLines());
+				}
+				definitions = ModuleDefinitions::Collect(checked->m_ast, checked->m_exports.ModuleName(), checked->m_generic_parameter_names, documentation);
 			}
 
 			std::string ast_text;
@@ -295,6 +328,7 @@ namespace
 					{
 						ast_text = AbstractSyntaxTreePrinter(exports.ModuleName(), checked->m_ast).Print();
 					}
+					std::ranges::stable_partition(checked->m_ast, [](const auto& statement) { return !statement->RunsDuringModuleInitialization(); });
 					return Lowering(checked->m_ast, file_path, source_lines, exports.ModuleName(), exports.Names(), lowering_imports).Lower();
 				}
 			);
@@ -305,7 +339,7 @@ namespace
 
 			MarmotResult::ReportResult<PublishedModuleExports> published = run_stage("module exports", CompilationTimings::Phase::Exports, [&]()
 			{
-				return std::move(checked->m_exports).Publish(*lowered, *imports, input.m_source.m_use_imports, source_lines);
+				return std::move(checked->m_exports).Publish(*lowered, *imports, input.m_source.m_sources);
 			});
 			if (!published.HasValue())
 			{
@@ -356,8 +390,12 @@ namespace
 					LoweredModule module = std::move(lowered).Value();
 					return BytecodeBackend(module, file_path, source_lines).Emit().Transform
 					(
-						[&published](BytecodeModule emitted)
+						[&published, &input](BytecodeModule emitted)
 						{
+							for (ModuleSourceFile& source : input.m_source.m_sources)
+							{
+								emitted.m_source_files.try_emplace(source.m_file_name, std::move(source.m_source_lines));
+							}
 							emitted.m_reexports = std::move(published->m_reexports);
 							return emitted;
 						}
@@ -425,13 +463,7 @@ namespace
 			BuildGraph::BuildNode& node = build_graph.m_nodes.at(file_path);
 			const ModuleName name = node.m_name;
 			std::vector<std::shared_ptr<const ModuleExportMetadata>> dependencies = export_registry.Snapshot(node.m_dependencies);
-			MarmotCompiler::Optional<ModuleDeclaration> declaration;
-			const std::unordered_map<std::string, ModuleDeclaration>::iterator declared = build_graph.m_module_declarations.find(file_path);
-			if (declared != build_graph.m_module_declarations.end())
-			{
-				declaration.Emplace(std::move(declared->second));
-			}
-			ModuleCompilationInput input(std::move(node), std::move(declaration), std::move(dependencies));
+			ModuleCompilationInput input(std::move(node), std::move(build_graph.m_module_declarations.at(file_path)), std::move(dependencies));
 			return compiler.Compile(std::move(input), [&export_registry, &name, &file_path, &exports_ready](std::shared_ptr<const ModuleExportMetadata> metadata)
 			{
 				export_registry.Publish(name, std::move(metadata));
@@ -550,8 +582,14 @@ namespace
 		return CollectArtifacts(schedule, results, analysis_entry);
 	}
 
-	static MarmotResult::ReportResult<BuildGraph> Discover(std::string source, const std::string& file_name, const std::vector<std::string>& source_lines, const CompilationInputs& inputs, CompilationTimings& timings)
+	static MarmotResult::ReportResult<BuildGraph> Discover(std::string source, const std::string& file_name, const std::vector<std::string>& source_lines, const CompilationInputs& inputs, CompilationTimings& timings, bool directory)
 	{
+		if (directory)
+		{
+			CompilationTimings::Timer timer(timings, CompilationTimings::Phase::Discovery);
+			return ModuleManager::GenerateBuildGraph(std::filesystem::path(file_name), inputs)
+				.TransformError([](CompilerError error) { return MarmotResult::CompilerReport(std::move(error)); });
+		}
 		MarmotResult::LexerResult tokens = [&]()
 		{
 			CompilationTimings::Timer timer(timings, CompilationTimings::Phase::Lexing);
@@ -567,16 +605,6 @@ namespace
 			.TransformError([](CompilerError error) { return MarmotResult::CompilerReport(std::move(error)); });
 	}
 
-	static std::string ResolveEntryModuleName(const BuildGraph& build_graph, const std::string& entry_file_name)
-	{
-		std::unordered_map<std::string, ModuleDeclaration>::const_iterator entry_decl_it = build_graph.m_module_declarations.find(entry_file_name);
-		if (entry_decl_it != build_graph.m_module_declarations.end() && !entry_decl_it->second.ModuleName().empty())
-		{
-			return entry_decl_it->second.ModuleName();
-		}
-
-		return std::filesystem::path(entry_file_name).stem().string();
-	}
 }
 
 Compiler::Compiler(std::string&& source_code, std::string&& file_name, CompilationInputs inputs)
@@ -602,6 +630,12 @@ Compiler::Compiler(std::string&& source_code, std::string&& file_name, Compilati
 #endif
 }
 
+Compiler::Compiler(const std::filesystem::path& directory, CompilationInputs inputs)
+	: Compiler({}, directory.string(), std::move(inputs))
+{
+	m_entry_is_directory = true;
+}
+
 MarmotResult::CompiledProgramReportResult Compiler::CompileWithReport()
 {
 	CompilationTimings timings(m_inputs.EmitsTimings());
@@ -613,16 +647,23 @@ MarmotResult::CompiledProgramReportResult Compiler::CompileWithReport()
 MarmotResult::CompiledProgramReportResult Compiler::CompileWithTimings(CompilationTimings& timings)
 {
 	CompilationTimings::Timer total(timings, CompilationTimings::Phase::Total);
-	MarmotResult::ReportResult<BuildGraph> build_graph_result = Discover(std::move(m_source_code), m_file_name, m_source_lines, m_inputs, timings);
+	MarmotResult::ReportResult<BuildGraph> build_graph_result = Discover(std::move(m_source_code), m_file_name, m_source_lines, m_inputs, timings, m_entry_is_directory);
 	if (!build_graph_result.HasValue())
 	{
 		return MarmotCompiler::Failure(std::move(build_graph_result.Error()));
 	}
 
 	BuildGraph build_graph = std::move(build_graph_result.Value());
-	const std::string entry_module_name = ResolveEntryModuleName(build_graph, m_file_name);
+	const std::string entry_module_name = build_graph.m_nodes.at(build_graph.m_entry).m_name.Spelling();
+	std::unordered_map<std::string, size_t> initialization_indices;
+	for (const ModuleName& name : build_graph.GetInitializationOrder())
+	{
+		initialization_indices.emplace(name.Spelling(), initialization_indices.size());
+	}
 
-	std::vector<std::string> source_files = build_graph.m_nodes | std::views::keys | std::ranges::to<std::vector>();
+	std::vector<std::string> source_files = build_graph.m_nodes | std::views::values
+		| std::views::transform(&BuildGraph::BuildNode::m_sources) | std::views::join
+		| std::views::transform(&ModuleSourceFile::m_file_name) | std::ranges::to<std::vector>();
 	std::ranges::sort(source_files);
 
 	MarmotResult::ReportResult<BuildGraphArtifacts> compiled = CompileBuildGraph(std::move(build_graph), m_inputs, timings);
@@ -634,6 +675,10 @@ MarmotResult::CompiledProgramReportResult Compiler::CompileWithTimings(Compilati
 	MarmotResult::BytecodeLinkerResult linked = [&]()
 	{
 		CompilationTimings::Timer timer(timings, CompilationTimings::Phase::Linking);
+		std::ranges::sort(compiled->m_bytecode_modules, {}, [&](const BytecodeModule& module)
+		{
+			return initialization_indices.at(module.m_module_name);
+		});
 		return BytecodeLinker(std::move(compiled->m_bytecode_modules), entry_module_name).Link();
 	}();
 	if (!linked)
@@ -670,10 +715,10 @@ EditorAnalysis Compiler::Analyze()
 {
 	CompilationTimings timings(false);
 	MarmotResult::ReportResult<BuildGraphArtifacts> result =
-		Discover(std::move(m_source_code), m_file_name, m_source_lines, m_inputs, timings)
+		Discover(std::move(m_source_code), m_file_name, m_source_lines, m_inputs, timings, m_entry_is_directory)
 			.AndThen([&](BuildGraph&& graph)
 			{
-				return CompileBuildGraph(std::move(graph), m_inputs, timings, &m_file_name);
+				return CompileBuildGraph(std::move(graph), m_inputs, timings, &graph.m_entry);
 			});
 	if (!result)
 	{

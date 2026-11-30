@@ -5,8 +5,8 @@ Terms for Marmot's language, type transformations, and toolchain.
 ## Language
 
 **Module**:
-A named `.mmt` source unit with its own namespace. Export declarations control
-which names other modules can access.
+A directory of Marmot source files with a shared namespace. Export declarations
+publish names for importers of that module.
 
 **Nominal type**:
 A record, union, or newtype identified by its declaring module, name, and any

@@ -1,0 +1,7 @@
+// Layer B in complex dependency chain
+
+export { transform }
+
+import { LayerC }
+
+def transform = fn(x: Int) -> Int => LayerC::calculate(x);

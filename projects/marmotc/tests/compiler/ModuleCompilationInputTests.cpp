@@ -10,21 +10,21 @@ TEST_CASE("Dependency conflicts keep the importing source and import order acros
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Alpha.mmt", R"(module Alpha
-public export { Choice }
+		MarmotTest::TempProjectFile("Alpha/Alpha.mmt", R"(
+export { Choice }
 class Choice<T>
 {
 	choose: fn(value: T) -> Int;
 };
 )"),
-		MarmotTest::TempProjectFile("Zulu.mmt", R"(module Zulu
-public export { Choice }
+		MarmotTest::TempProjectFile("Zulu/Zulu.mmt", R"(
+export { Choice }
 class Choice<T>
 {
 	choose: fn(value: T) -> Text;
 };
 )"),
-		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
+		MarmotTest::TempProjectFile("Main/Main.mmt", R"(
 import
 {
 	Zulu,
@@ -32,7 +32,7 @@ import
 }
 )")
 	});
-	const std::filesystem::path main = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
+	const std::filesystem::path main = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
 	std::string expected;
 	for (size_t jobs : { 1u, 2u, 4u, 2u })
 	{

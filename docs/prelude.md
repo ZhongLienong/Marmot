@@ -5,10 +5,10 @@
 Put the checkout's prelude directory on `MARMOT_PATH` to run these examples
 against it from any directory.
 
-Complete `.mmt` source files still need an explicit `module` declaration even when a focused snippet below omits it.
+Each prelude module has its own directory under `MarmotPrelude`.
 
 `test/doc_examples/` contains copies of the runnable examples.
-`test/prelude/success/documentation_examples.mmt` also tests these APIs.
+`test/prelude/success/documentation_examples/documentation_examples.mmt` also tests these APIs.
 
 ## Module Map
 

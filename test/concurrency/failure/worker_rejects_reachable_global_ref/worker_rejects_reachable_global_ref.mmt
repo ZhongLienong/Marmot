@@ -1,0 +1,10 @@
+
+import { Concurrency }
+
+def cells = [ref 10];
+
+def Read = fn() -> Int => *cells[0];
+
+def Forward = fn() -> Int => Read();
+
+Concurrency::Spawn((), Forward);

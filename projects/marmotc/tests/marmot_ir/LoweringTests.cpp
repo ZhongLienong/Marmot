@@ -49,13 +49,13 @@ namespace
 
 TEST_CASE("Lowering names a top-level function directly and turns a call in tail position into a tail call", "[marmot_ir][lowering]")
 {
-	const LoweredModule lowered = RequireLowered(R"(module Countdown
+	const LoweredModule lowered = RequireLowered(R"(
 def Count = fn(n: Int, total: Int) -> Int => if n == 0 then total else Count(n - 1, total + n);
 def start = 3;
 Count(start, 0);
 )");
 
-	CHECK(MarmotIRPrinter(lowered.m_module).Print() == R"(module Countdown
+	CHECK(MarmotIRPrinter(lowered.m_module).Print() == R"(module Test
 global @0 Count: fn(Int, Int) -> Int
 global @1 start: Int
 top-level $main$
@@ -89,7 +89,7 @@ bb2:
 
 TEST_CASE("Lowering gives every top-level definition its global before it lowers any function", "[marmot_ir][lowering]")
 {
-	const LoweredModule lowered = RequireLowered(R"(module Forward
+	const LoweredModule lowered = RequireLowered(R"(
 def Total = fn() -> Int => later + 1;
 def later: Int = 41;
 Total();
@@ -110,7 +110,7 @@ bb0:
 
 TEST_CASE("Lowering joins the branches of an if, a short-circuit and a Bool conversion in a block parameter", "[marmot_ir][lowering]")
 {
-	const LoweredModule lowered = RequireLowered(R"(module Joins
+	const LoweredModule lowered = RequireLowered(R"(
 def Describe = fn(n: Int) -> Text => ((n > 0) && (n < 10)) as Text;
 Describe(3);
 )");
@@ -139,12 +139,12 @@ bb5(%6: Text):
 
 TEST_CASE("Lowering calls a builtin foreign function by name", "[marmot_ir][lowering]")
 {
-	const LoweredModule lowered = RequireLowered(R"(module Foreign
+	const LoweredModule lowered = RequireLowered(R"(
 foreign "MARMOT_FFI_ReportPanic" Report: fn(Text) -> Unit;
 Report("hi");
 )");
 
-	CHECK(MarmotIRPrinter(lowered.m_module).Print() == R"(module Foreign
+	CHECK(MarmotIRPrinter(lowered.m_module).Print() == R"(module Test
 global @0 Report: Text
 top-level $main$
 
@@ -161,7 +161,7 @@ bb0:
 
 TEST_CASE("A closure captures exactly the values its body reads", "[marmot_ir][lowering][closure]")
 {
-	const LoweredModule lowered = RequireLowered(R"(module Capture
+	const LoweredModule lowered = RequireLowered(R"(
 def Adder = fn(n: Int, unused: Int) -> fn(Int) -> Int => fn(m: Int) -> Int => n + m;
 Adder(1, 2)(3);
 )");
@@ -182,7 +182,7 @@ bb0(m: Int):
 
 TEST_CASE("A local function that names itself fills its own capture once it is defined", "[marmot_ir][lowering][closure]")
 {
-	const LoweredModule lowered = RequireLowered(R"(module Recursive
+	const LoweredModule lowered = RequireLowered(R"(
 def Run = fn(limit: Int) -> Int => {
 	def Loop = fn(n: Int) -> Int => if n >= limit then n else Loop(n + 1);
 	Loop(0)
@@ -198,7 +198,7 @@ Run(3);
 
 TEST_CASE("Nothing is lowered to run after a call that returns Never", "[marmot_ir][lowering][never]")
 {
-	const LoweredModule lowered = RequireLowered(R"(module Stops
+	const LoweredModule lowered = RequireLowered(R"(
 foreign "MARMOT_FFI_Exit" ExitRaw: fn(Int) -> Never;
 def Stop = fn(code: Int) -> Never => ExitRaw(code);
 def Check = fn(n: Int) -> Int => {
@@ -259,7 +259,7 @@ TEST_CASE("Lowering reports an unknown builtin foreign function", "[marmot_ir][l
 	expectation.m_code = CompilerErrorCode::LoweringUnknownForeignFunction;
 	expectation.m_line = 2;
 	expectation.m_message_substrings = { "Unknown foreign function 'MARMOT_FFI_PrintLin'" };
-	RequireErrorMatches(RequireLoweringError(R"(module ForeignTypo
+	RequireErrorMatches(RequireLoweringError(R"(
 foreign "MARMOT_FFI_PrintLin" PrintTypo : fn(Text) -> Unit;
 )"), expectation);
 }
@@ -268,19 +268,19 @@ TEST_CASE("Lowering reads and calls another module's globals through imports", "
 {
 	const MarmotTest::TempProject project(
 	{
-		MarmotTest::TempProjectFile("Lib.mmt", R"(module Lib
-public export { Scale, factor }
+		MarmotTest::TempProjectFile("Lib/Lib.mmt", R"(
+export { Scale, factor }
 def factor = 3;
 def Scale = fn(n: Int) -> Int => n * factor;
 )"),
-		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
+		MarmotTest::TempProjectFile("Main/Main.mmt", R"(
 import { Lib }
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 Print((Lib::Scale(Lib::factor) as Text) ++ "\n");
 )")
 	});
 
-	MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), MarmotDriver::EnvironmentCompilationInputs(project.Path("Main.mmt")).WithEmitMarmotIR(true));
+	MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main/Main.mmt"), MarmotDriver::EnvironmentCompilationInputs(project.Path("Main/Main.mmt")).WithEmitMarmotIR(true));
 	if (!compiled.HasValue())
 	{
 		FAIL(compiled.Error().Rendered());

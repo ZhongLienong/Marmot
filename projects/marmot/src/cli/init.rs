@@ -75,11 +75,11 @@ fn create_directory(path: &Path) -> Result<(), String> {
         .map_err(|_| format!("Failed to create directory: {}", path.display()))
 }
 
-/// `project.marmot`, `src/Main.mmt`, and empty `packages/` and `test/`.
+/// `project.marmot`, `src/Main/Main.mmt`, and empty `packages/` and `test/`.
 fn project(target: Option<&Path>, name: Option<&str>) -> Result<PathBuf, String> {
     let root = prepare_root(target)?;
     let manifest_path = root.join(PROJECT_MANIFEST);
-    let main_path = root.join("src").join("Main.mmt");
+    let main_path = root.join("src/Main/Main.mmt");
     if manifest_path.exists() {
         return Err(format!(
             "project.marmot already exists at {}",
@@ -93,7 +93,7 @@ fn project(target: Option<&Path>, name: Option<&str>) -> Result<PathBuf, String>
         ));
     }
 
-    for directory in ["src", "packages", "test"] {
+    for directory in ["src/Main", "packages", "test"] {
         create_directory(&root.join(directory))?;
     }
 
@@ -104,7 +104,7 @@ fn project(target: Option<&Path>, name: Option<&str>) -> Result<PathBuf, String>
     write(
         &manifest_path,
         &format!(
-            "[project]\nname = \"{}\"\nentry = \"src/Main.mmt\"\nsource_dir = \"src\"\npackages_dir = \"packages\"\nprelude_dir = \"MarmotPrelude\"\n\n[test]\ndir = \"test\"\ntimeout_ms = 30000\n",
+            "[project]\nname = \"{}\"\nentry = \"src/Main\"\nsource_dir = \"src\"\npackages_dir = \"packages\"\nprelude_dir = \"MarmotPrelude\"\n\n[test]\ndir = \"test\"\ntimeout_ms = 30000\n",
             escape_toml(&name)
         ),
     )?;
@@ -113,7 +113,7 @@ fn project(target: Option<&Path>, name: Option<&str>) -> Result<PathBuf, String>
     write(
         &main_path,
         &format!(
-            "module Main\n\nimport {{ IO }}\n\nIO::PrintLine(\"Hello from {}\");\n",
+            "import {{ IO }}\n\nIO::PrintLine(\"Hello from {}\")\n",
             escape_toml(&name)
         ),
     )?;
@@ -153,16 +153,16 @@ fn package(target: Option<&Path>, name: Option<&str>) -> Result<PathBuf, String>
     write(
         &manifest_path,
         &format!(
-            "[package]\nname = \"{}\"\nversion = \"0.1.0\"\nauthors = []\ndescription = \"\"\nlicense = \"MIT\"\nmarmot_version = \">=1.0.0\"\n\n[package.modules]\nmain = \"{}\"\nexports = [\"{}\"]\n",
+            "[package]\nname = \"{}\"\nversion = \"0.1.0\"\nauthors = []\ndescription = \"\"\nlicense = \"MIT\"\nmarmot_version = \">=1.0.0\"\nmodule_namespace = \"{}\"\n\n[package.modules]\nmain = \".\"\nexports = [\"{}\"]\n",
             escape_toml(&name),
-            escape_toml(&module_file),
+            escape_toml(&module),
             escape_toml(&module)
         ),
     )?;
     write(
         &module_path,
         &format!(
-            "module {module}\npublic export {{ Hello }}\n\ndef Hello = fn() -> Text => \"Hello from {module}\";\n"
+            "export {{ Hello }}\n\ndef Hello = fn() -> Text => \"Hello from {module}\"\n"
         ),
     )?;
     Ok(root)

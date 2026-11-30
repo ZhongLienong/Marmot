@@ -250,6 +250,7 @@ struct MarmotIRFunction
 {
 	std::string m_name;
 	std::string m_source_module;
+	std::string m_source_file;
 	std::vector<std::shared_ptr<MarmotType>> m_capture_types;
 	std::shared_ptr<MarmotType> m_return_type;
 	std::vector<MarmotIRBlock> m_blocks;

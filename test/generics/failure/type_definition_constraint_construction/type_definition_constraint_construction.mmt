@@ -1,0 +1,18 @@
+
+
+class Show<T>
+{
+    show: fn(value: T) -> Text;
+};
+
+type Box<T> where Show<T> =
+{
+    value: T
+};
+
+type Hidden =
+{
+    value: Int
+};
+
+def bad = Box(Hidden(1));

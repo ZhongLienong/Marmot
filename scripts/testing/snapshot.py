@@ -10,7 +10,7 @@ the regression.
 
 Examples:
     python scripts/testing/snapshot.py closure/simple.mmt
-    python scripts/testing/snapshot.py test/closure/simple.mmt --force
+    python scripts/testing/snapshot.py test/closure/simple/simple.mmt --force
     python scripts/testing/snapshot.py static_analyzer/success/unused_local_warning.mmt --warnings
 """
 

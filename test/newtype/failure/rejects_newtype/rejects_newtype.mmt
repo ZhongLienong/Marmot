@@ -1,0 +1,7 @@
+
+
+type Meters = Int;
+
+def TakesInt = fn(value: Int) -> Int => value;
+
+def Leak = fn(distance: Meters) -> Int => TakesInt(distance);

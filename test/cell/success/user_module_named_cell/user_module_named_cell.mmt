@@ -1,0 +1,7 @@
+
+import { Cell, IO }
+
+IO::PrintLine
+(
+    (Cell::New(1) as Text) ++ " " ++ (Cell::Get(2) as Text) ++ " " ++ (Cell::Set(3, 4) as Text)
+);

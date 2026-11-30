@@ -1,7 +1,0 @@
-module GenericLambdaAnnotated
-
-// Test: a type annotation on a generic lambda binding.
-// Expected: rejected. The binding has no single type to annotate, because
-// its type differs at each call site.
-
-def Id: fn(Int) -> Int = fn<T>(x: T) -> T => x;

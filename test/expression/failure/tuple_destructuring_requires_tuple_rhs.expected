@@ -1,6 +1,0 @@
-Compilation failed :(
-Type Checker Error at test/expression/failure/tuple_destructuring_requires_tuple_rhs.mmt:5
-  |
-5 | def (left, right) = value;
-  |     ^ Pattern type error: expected tuple type
-  |

@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/generics/failure/nested_empty_type_arguments/nested_empty_type_arguments.mmt:4
+  |
+4 | def points: Array<Point<>> = [Point(1)];
+  |                         ^^ Expected at least one type argument between '<' and '>'.
+  |

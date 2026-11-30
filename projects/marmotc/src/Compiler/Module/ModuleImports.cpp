@@ -104,51 +104,32 @@ bool ModuleImports::ContainsModule(std::string_view module_name) const
 	return m_symbols.contains(std::string(module_name));
 }
 
-ImportedSymbolAccess ModuleImports::AccessFrom(std::string_view importer, const std::string& module_name, const std::string& symbol_name) const
+ImportedSymbolAccess ModuleImports::AccessFrom(const std::string& module_name, const std::string& symbol_name) const
 {
-	const std::unordered_map<std::string, ModuleExportMetadata::SymbolTable>::const_iterator module = m_symbols.find(module_name);
+	const std::unordered_map<std::string, ModuleExportMetadata::ExportSet>::const_iterator module = m_symbols.find(module_name);
 	if (module == m_symbols.cend())
 	{
 		return ImportedSymbolAccess::ModuleNotFound;
 	}
-	const VisibilityLevel* visibility = module->second.FindExportVisibility(symbol_name);
-	if (visibility == nullptr || *visibility == VisibilityLevel::Internal)
+	if (!module->second.contains(symbol_name))
 	{
 		return ImportedSymbolAccess::SymbolNotExported;
 	}
-	if (*visibility == VisibilityLevel::Public || (!importer.empty() && SharesNamespace(importer, module_name)))
-	{
-		return ImportedSymbolAccess::Accessible;
-	}
-	return ImportedSymbolAccess::PrivateInaccessible;
+	return ImportedSymbolAccess::Accessible;
 }
 
-std::vector<std::string> ModuleImports::ModulesExporting(std::string_view importer, const std::string& symbol_name) const
+std::vector<std::string> ModuleImports::ModulesExporting(const std::string& symbol_name) const
 {
 	std::vector<std::string> modules;
 	for (const auto& [name, symbols] : m_symbols)
 	{
-		if (AccessFrom(importer, name, symbol_name) == ImportedSymbolAccess::Accessible)
+		if (AccessFrom(name, symbol_name) == ImportedSymbolAccess::Accessible)
 		{
 			modules.push_back(name);
 		}
 	}
 	std::ranges::sort(modules);
 	return modules;
-}
-
-std::vector<std::string> ModuleImports::ReexportOrigins(std::string_view importer, const std::string& symbol_name, std::span<const UseImport> use_imports) const
-{
-	std::vector<std::string> origins = ModulesExporting(importer, symbol_name);
-	// `use` selects the origin when several imports export the same name.
-	for (const UseImport& use_import : use_imports)
-	{
-		if (use_import.m_symbol_name == symbol_name && std::ranges::contains(origins, use_import.m_module_name))
-		{
-			return { use_import.m_module_name };
-		}
-	}
-	return origins;
 }
 
 void ModuleImports::Reexport(const std::string& symbol_name, const std::string& origin, TypeEnvironment& types, GenericFunctions& generics) const

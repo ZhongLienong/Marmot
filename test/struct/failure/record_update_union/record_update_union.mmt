@@ -1,0 +1,13 @@
+
+
+// A union's variants hold their fields by position, so a record update has no
+// field name to set on one.
+
+type Shape = Circle(Int) | Square(Int);
+
+def s = Shape::Circle(3);
+
+def bad =
+{
+    s with Circle = 4
+};

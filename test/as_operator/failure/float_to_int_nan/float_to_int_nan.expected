@@ -1,0 +1,11 @@
+error[InvalidConversion]: Float 'nan' cannot be converted to Int.
+ --> test/as_operator/failure/float_to_int_nan/float_to_int_nan.mmt:5
+  |
+5 |     (0.0 / 0.0) as Int;
+  | Float 'nan' cannot be converted to Int.
+  |
+stack trace:
+  at Check [module float_to_int_nan] in test/as_operator/failure/float_to_int_nan/float_to_int_nan.mmt:5
+        (0.0 / 0.0) as Int;
+  at main [module float_to_int_nan] in test/as_operator/failure/float_to_int_nan/float_to_int_nan.mmt:9
+    Check();

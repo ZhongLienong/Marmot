@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/module/failure/folder_import_scope/B.mmt:1
+  |
+1 | IO::PrintLine("Only A imported IO")
+  | ^^ Module 'IO' not found.
+  |

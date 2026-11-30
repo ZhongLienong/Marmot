@@ -1,9 +1,0 @@
-module OrPatternBindingTypesDiffer
-import { IO }
-
-type Shape = Line(Int) | Label(Text);
-
-def Describe = fn(shape: Shape) -> Int => match shape with
-    case Shape::Line(value) | Shape::Label(value) => 1;
-
-IO::PrintLine(Describe(Shape::Line(1)) as Text);

@@ -104,7 +104,9 @@ namespace MarmotDriver
 		std::vector<std::filesystem::path> roots = ReadPathList("MARMOT_PATH");
 		if (!entry.empty())
 		{
-			roots.insert(roots.begin(), std::filesystem::absolute(entry).parent_path());
+			const std::filesystem::path absolute = std::filesystem::absolute(entry).lexically_normal();
+			const std::filesystem::path directory = std::filesystem::is_directory(absolute) ? absolute : absolute.parent_path();
+			roots.insert(roots.begin(), directory.parent_path());
 		}
 		return CompilationInputs().WithSearchPaths(roots);
 	}
@@ -127,6 +129,11 @@ namespace MarmotDriver
 
 	CompileFileWithReportResult CompileFileWithReport(const std::filesystem::path& file_path, CompilationInputs inputs)
 	{
+		if (std::filesystem::is_directory(file_path))
+		{
+			return Compiler(file_path, std::move(inputs)).CompileWithReport()
+				.TransformError([](MarmotResult::CompilerReport report) { return DriverError::Compilation(std::move(report)); });
+		}
 		MarmotCompiler::Expected<std::string, DriverError> source_result = ReadSourceFile(file_path, inputs);
 		if (!source_result.HasValue())
 		{

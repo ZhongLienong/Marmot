@@ -1,0 +1,16 @@
+
+// The same spelling, a different type.
+
+import { DescribeClass }
+
+export { Wrap, DescribeClass::Describe }
+
+type Wrap =
+{
+    value: Int
+};
+
+instance Describe<Wrap>
+{
+    def describe = fn(value: Wrap) -> Text => "B";
+};

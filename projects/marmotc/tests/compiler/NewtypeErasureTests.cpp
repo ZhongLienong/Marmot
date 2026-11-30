@@ -41,7 +41,7 @@ namespace
 	}
 
 	const std::string NEWTYPE_SOURCE =
-		"module Main\n"
+		"\n"
 		"\n"
 		"type Meters = Int;\n"
 		"\n"
@@ -54,7 +54,7 @@ namespace
 		"};\n";
 
 	const std::string REPRESENTATION_SOURCE =
-		"module Main\n"
+		"\n"
 		"\n"
 		"def main = fn() -> Int => {\n"
 		"    def a: Int = 3 as Int;\n"

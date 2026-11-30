@@ -1,0 +1,28 @@
+
+
+class Show<T>
+{
+    show: fn(value: T) -> Text;
+};
+
+type Box<T> where Show<T> =
+{
+    value: T
+};
+
+instance Show<Int>
+{
+    def show = fn(value: Int) -> Text =>
+    {
+        value as Text
+    };
+};
+
+def MakeBox = fn<T>(value: T) -> Box<T> => Box(value);
+
+def ShowBox = fn<T>(box: Box<T>) -> Text =>
+{
+    Show::show(box.value)
+};
+
+def text = ShowBox(MakeBox(42));

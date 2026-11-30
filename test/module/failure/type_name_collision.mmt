@@ -1,7 +1,0 @@
-module TypeNameCollision
-// A type's name is not its identity: `IdentityLibB::Wrap` is not the `Wrap`
-// that `IdentityLibA` declares, so the error names the module of each.
-
-import { IO, IdentityLibA, IdentityLibB }
-
-IO::PrintLine(IdentityLibA::TakesWrap(IdentityLibB::Wrap(7)) as Text);

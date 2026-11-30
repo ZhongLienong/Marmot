@@ -47,8 +47,8 @@ TEST_CASE("TypeChecker rejects out-of-range Float literals in expressions and pa
 	};
 	for (const std::string& literal : literals)
 	{
-		const std::string expression = "module FloatRange\ndef value = " + literal + ";\n";
-		const std::string pattern = "module FloatRange\ndef value = match 1.0 with case 0.0 => false case -" + literal + " => true case _ => false;\n";
+		const std::string expression = "\ndef value = " + literal + ";\n";
+		const std::string pattern = "\ndef value = match 1.0 with case 0.0 => false case -" + literal + " => true case _ => false;\n";
 		for (const std::string* source : { &expression, &pattern })
 		{
 			const MarmotResult::Result<MarmotTest::TypedSnippet> checked = MarmotTest::TypeCheckSnippet(*source);
@@ -61,7 +61,7 @@ TEST_CASE("TypeChecker rejects out-of-range Float literals in expressions and pa
 
 TEST_CASE("Instance methods may contain their class name after an underscore", "[typechecker][instance-method-names]")
 {
-	const std::string source = R"(module MethodNames
+	const std::string source = R"(
 class Echo<T> {
     Call_Echo: fn(value: T) -> T;
 };
@@ -79,7 +79,7 @@ def result = Echo::Call_Echo(7);
 
 TEST_CASE("Parsed instance methods retain their source token and emitted symbol", "[parser][instance-method-names]")
 {
-	const std::string source = R"(module MethodTokens
+	const std::string source = R"(
 class Echo<T> {
     Call_Echo: fn(value: T) -> T;
 };
@@ -95,7 +95,7 @@ instance Echo<Int> {
 	const MarmotStatement::Instance::Method& method = instance.m_methods[0];
 	CHECK(method.m_name.m_lexeme == "Call_Echo");
 	CHECK(method.m_definition.m_name.m_lexeme == "$Call_Echo_Echo_Int");
-	CHECK(method.m_name.m_file_name == "MethodTokens.mmt");
+	CHECK(method.m_name.m_file_name == "MethodTokens/MethodTokens.mmt");
 	CHECK(method.m_name.m_line == 6);
 	CHECK(method.m_name.m_column == 8);
 	CHECK(method.m_name.m_source_length == 9u);
@@ -107,7 +107,7 @@ TEST_CASE("Instance method validation uses the complete source name", "[typechec
 {
 	SECTION("A name containing the class name must not match a shorter declared method")
 	{
-		const std::string source = R"(module UnknownMethod
+		const std::string source = R"(
 class Echo<T> {
     Call: fn(value: T) -> T;
 };
@@ -121,7 +121,7 @@ instance Echo<Int> {
 	}
 	SECTION("Signature diagnostics keep the complete method name")
 	{
-		const std::string source = R"(module MethodSignature
+		const std::string source = R"(
 class Echo<T> {
     Call_Echo: fn(value: T) -> Text;
 };
@@ -138,7 +138,7 @@ instance Echo<Int> {
 TEST_CASE("TypeChecker infers lambda parameter and return types from an annotated binding", "[typechecker]")
 {
 	const std::string source_code =
-		R"(module TypeInference
+		R"(
 def doubler : fn(Int) -> Int = fn(x) => { x * 2 };
 def result = doubler(21);
 )";
@@ -168,7 +168,7 @@ def result = doubler(21);
 TEST_CASE("TypeChecker resolves aliases of instantiated generic types to their underlying types", "[typechecker]")
 {
 	const std::string source_code =
-		R"(module AliasTypes
+		R"(
 type Pair<A, B> =
 {
 	first: A,
@@ -206,7 +206,7 @@ def pair : IntPair = Pair(1, 2);
 TEST_CASE("TypeChecker reports deterministic class-constraint failures at the call site", "[typechecker]")
 {
 	const std::string source_code =
-		R"(module ConstraintFailure
+		R"(
 class Show<T>
 {
 	show: fn(value: T) -> Text;
@@ -235,7 +235,7 @@ def rendered = Display(Hidden(1));
 TEST_CASE("TypeChecker exposes failures through shared diagnostics transport", "[typechecker][diagnostics]")
 {
 	const std::string source_code =
-		R"(module SharedDiagnostics
+		R"(
 def number : Int = "oops";
 )";
 
@@ -264,7 +264,7 @@ def number : Int = "oops";
 TEST_CASE("TypeChecker preserves multiple top-level failures as separate diagnostics", "[typechecker][diagnostics]")
 {
 	const std::string source_code =
-		R"(module MultipleDiagnostics
+		R"(
 def number : Int = "oops";
 def flag : Bool = 123;
 )";
@@ -294,7 +294,7 @@ def flag : Bool = 123;
 TEST_CASE("Compiler tags undefined names with a stable diagnostic code", "[typechecker][diagnostics]")
 {
 	const std::string source_code =
-		R"(module UndefinedName
+		R"(
 def value = missing;
 )";
 
@@ -313,7 +313,7 @@ def value = missing;
 TEST_CASE("TypeChecker tags non-callable values with a stable diagnostic code", "[typechecker][diagnostics]")
 {
 	const std::string source_code =
-		R"(module NotCallable
+		R"(
 def value = 1;
 def result = value();
 )";
@@ -333,7 +333,7 @@ def result = value();
 TEST_CASE("TypeChecker tags incorrect arity with a stable diagnostic code", "[typechecker][diagnostics]")
 {
 	const std::string source_code =
-		R"(module IncorrectArity
+		R"(
 def id = fn(value: Int) -> Int => value;
 def result = id();
 )";
@@ -353,7 +353,7 @@ def result = id();
 TEST_CASE("TypeChecker tags non-exhaustive matches with a stable diagnostic code", "[typechecker][diagnostics]")
 {
 	const std::string source_code =
-		R"(module NonExhaustiveMatch
+		R"(
 type Option = None | Some(Int);
 def value = Option::Some(1);
 def result = match value with

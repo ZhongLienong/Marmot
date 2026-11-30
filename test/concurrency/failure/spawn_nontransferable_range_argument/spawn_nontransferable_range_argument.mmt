@@ -1,0 +1,9 @@
+
+import { Concurrency }
+
+def ConsumeRange = fn(values: Range < Int >) -> Int =>
+{
+    0
+};
+
+def worker = Concurrency::Spawn(0..1..10, ConsumeRange);

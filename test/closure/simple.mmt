@@ -1,8 +1,0 @@
-module Simple
-import { IO, }
-
-def x = fn(y: Int) -> fn() -> Int => fn() -> Int => y;
-
-def f = x(5);
-
-IO::PrintLine(f() as Text);  // Should print 5

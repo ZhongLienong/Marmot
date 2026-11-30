@@ -1,0 +1,188 @@
+import { ArrayUtil, Iterable, Option }
+
+export { ArrayIter, OfArray, Mapped, Map, Filtered, Filter, Taken, Take, Zipped, Zip, FlatMapped, FlatMap, Find, Any, All, Fold, Count, ToArray }
+
+use Option.
+{
+    Option
+}
+
+// Lazy sequence pipelines. Every stage takes its source first, so a pipeline is a
+// pipe: `values |> Iter::OfArray |> Iter::Map(Double) |> Iter::Filter(IsEven) |> Iter::ToArray`.
+// A stage is an ordinary value with an Iterable instance, so `for` and comprehensions
+// consume one directly, and nothing is evaluated until something asks for an element.
+
+type ArrayIter<T> =
+{
+    values: Array<T>,
+    index: Int
+};
+
+// Starts an iterator at the first array element.
+def OfArray = fn<T>(values: Array<T>) -> ArrayIter<T> => ArrayIter(values, 0);
+
+instance Iterable<ArrayIter<T>>
+{
+    type Item = T;
+    // Yields the current array element and advances the index, or returns None at the end.
+    def Next = fn(iter: ArrayIter<T>) -> Option<(T, ArrayIter<T>)> => if iter.index >= ArrayUtil::Length(iter.values)
+    then Option::None()
+    else Option::Some((iter.values[iter.index], ArrayIter(iter.values, iter.index + 1)));
+};
+
+type Mapped<S, A, B> =
+{
+    inner: S,
+    fun: fn(A) -> B
+};
+
+// Creates a stage that applies fun as each source element is consumed.
+def Map = fn<S, A, B>(inner: S, fun: fn(A) -> B) -> Mapped<S, A, B> where Iterable<S>, Iterable::Item<S> ~ A => Mapped(inner, fun);
+
+instance Iterable<Mapped<S, A, B>> where Iterable<S>, Iterable::Item<S> ~ A
+{
+    type Item = B;
+    // Applies the mapping to one source item and carries the function to the next stage
+    // state.
+    def Next = fn(stage: Mapped<S, A, B>) -> Option<(B, Mapped<S, A, B>)> => match Iterable::Next(stage.inner) with
+        case Option::Some(step) =>
+    {
+            // Use the yielded item now and save the remaining source for the next call.
+            def (value, rest) = step;
+            Option::Some((stage.fun(value), Mapped(rest, stage.fun)))
+        }
+        case Option::None() => Option::None();
+};
+
+type Filtered<S, A> =
+{
+    inner: S,
+    keep: fn(A) -> Bool
+};
+
+// Creates a stage that yields only elements accepted by keep.
+def Filter = fn<S, A>(inner: S, keep: fn(A) -> Bool) -> Filtered<S, A> where Iterable<S>, Iterable::Item<S> ~ A => Filtered(inner, keep);
+
+// A rejected element is skipped by recursing on the rest, so Next either yields a
+// kept element or reaches the end. The recursion lives here rather than inside the
+// instance method so the skip is an ordinary tail call.
+def NextKept = fn<S, A>(stage: Filtered<S, A>) -> Option<(A, Filtered<S, A>)> where Iterable<S>, Iterable::Item<S> ~ A => match Iterable::Next(stage.inner) with
+    case Option::Some(step) =>
+{
+        // Advance to the remaining source even when the predicate rejects this item.
+        def (value, rest) = step;
+        if stage.keep(value)
+        then Option::Some((value, Filtered(rest, stage.keep)))
+        else NextKept(Filtered(rest, stage.keep))
+    }
+    case Option::None() => Option::None();
+
+instance Iterable<Filtered<S, A>> where Iterable<S>, Iterable::Item<S> ~ A
+{
+    type Item = A;
+    // Finds the next accepted element or returns None when the source is exhausted.
+    def Next = fn(stage: Filtered<S, A>) -> Option<(A, Filtered<S, A>)> => NextKept(stage);
+};
+
+type Taken<S, A> =
+{
+    inner: S,
+    remaining: Int
+};
+
+// Creates a stage with at most count elements. A nonpositive count yields an empty
+// sequence.
+def Take = fn<S, A>(inner: S, count: Int) -> Taken<S, A> where Iterable<S>, Iterable::Item<S> ~ A => Taken(inner, count);
+
+instance Iterable<Taken<S, A>> where Iterable<S>, Iterable::Item<S> ~ A
+{
+    type Item = A;
+    // Stops at the requested limit without pulling another source item.
+    def Next = fn(stage: Taken<S, A>) -> Option<(A, Taken<S, A>)> => if stage.remaining <= 0
+    then Option::None()
+    else match Iterable::Next(stage.inner) with
+        case Option::Some(step) =>
+    {
+            // Save the remaining source so this item is yielded only once per traversal.
+            def (value, rest) = step;
+            Option::Some((value, Taken(rest, stage.remaining - 1)))
+        }
+        case Option::None() => Option::None();
+};
+
+type Zipped<L, R, A, B> = {
+    left: L,
+    right: R
+};
+
+// Creates a lazy sequence of pairs and stops once either input is exhausted.
+// Each step checks the left input first.
+def Zip = fn<L, R, A, B>(left: L, right: R) -> Zipped<L, R, A, B> where Iterable<L>, Iterable::Item<L> ~ A, Iterable<R>, Iterable::Item<R> ~ B => Zipped(left, right);
+
+instance Iterable<Zipped<L, R, A, B>> where Iterable<L>, Iterable::Item<L> ~ A, Iterable<R>, Iterable::Item<R> ~ B
+{
+    type Item = (A, B);
+    // Pulls one item from each input and carries both remaining states.
+    def Next = fn(stage: Zipped<L, R, A, B>) -> Option<((A, B), Zipped<L, R, A, B>)> => match Iterable::Next(stage.left) with
+        case Option::None() => Option::None()
+        case Option::Some((left, left_rest)) => match Iterable::Next(stage.right) with
+            case Option::None() => Option::None()
+            case Option::Some((right, right_rest)) => Option::Some(((left, right), Zipped(left_rest, right_rest)));
+};
+
+type FlatMapped<S, I, A, B> = {
+    source: S,
+    expand: fn(A) -> I,
+    inner: Option<I>
+};
+
+// Lazily expands each source element into an Iterable and yields its items in order.
+def FlatMap = fn<S, I, A, B>(source: S, expand: fn(A) -> I) -> FlatMapped<S, I, A, B> where Iterable<S>, Iterable::Item<S> ~ A, Iterable<I>, Iterable::Item<I> ~ B => FlatMapped(source, expand, Option::None());
+
+// Drains the current inner sequence before expanding another source item.
+// Empty inner sequences are skipped in tail position.
+def NextFlat = fn<S, I, A, B>(stage: FlatMapped<S, I, A, B>) -> Option<(B, FlatMapped<S, I, A, B>)> where Iterable<S>, Iterable::Item<S> ~ A, Iterable<I>, Iterable::Item<I> ~ B =>
+    match stage.inner with
+        case Option::Some(inner) =>
+        {
+            match Iterable::Next(inner) with
+                case Option::Some((value, rest)) => Option::Some((value, FlatMapped(stage.source, stage.expand, Option::Some(rest))))
+                case Option::None() => NextFlat(FlatMapped(stage.source, stage.expand, Option::None()))
+        }
+        case Option::None() => match Iterable::Next(stage.source) with
+            case Option::Some((value, rest)) => NextFlat(FlatMapped(rest, stage.expand, Option::Some(stage.expand(value))))
+            case Option::None() => Option::None();
+
+instance Iterable<FlatMapped<S, I, A, B>> where Iterable<S>, Iterable::Item<S> ~ A, Iterable<I>, Iterable::Item<I> ~ B
+{
+    type Item = B;
+    // Yields the next item from the flattened sequence.
+    def Next = fn(stage: FlatMapped<S, I, A, B>) -> Option<(B, FlatMapped<S, I, A, B>)> => NextFlat(stage);
+};
+
+// Returns the first element accepted by keep and stops pulling source items.
+def Find = fn<S, A>(source: S, keep: fn(A) -> Bool) -> Option<A> where Iterable<S>, Iterable::Item<S> ~ A => match Iterable::Next(source) with
+    case Option::Some((value, rest)) => if keep(value) then Option::Some(value) else Find(rest, keep)
+    case Option::None() => Option::None();
+
+// Stops at the first match. An empty sequence yields false.
+def Any = fn<S, A>(source: S, keep: fn(A) -> Bool) -> Bool where Iterable<S>, Iterable::Item<S> ~ A => Option::OptionIsSome(Find(source, keep));
+
+// Stops at the first rejection. An empty sequence yields true.
+def All = fn<S, A>(source: S, keep: fn(A) -> Bool) -> Bool where Iterable<S>, Iterable::Item<S> ~ A => !Any(source, fn(value: A) -> Bool => !keep(value));
+
+// Consumes the sequence in order, passing the accumulated value first to step.
+def Fold = fn<S, A, B>(source: S, initial: B, step: fn(B, A) -> B) -> B where Iterable<S>, Iterable::Item<S> ~ A => match Iterable::Next(source) with
+    case Option::Some(pair) =>
+{
+        // Apply one fold step before continuing with the remaining source.
+        def (value, rest) = pair;
+        Fold(rest, step(initial, value), step)
+    }
+    case Option::None() => initial;
+
+// Consumes the sequence to count the elements it yields.
+def Count = fn<S, A>(source: S) -> Int where Iterable<S>, Iterable::Item<S> ~ A => Fold(source, 0, fn(total: Int, _: A) -> Int => total + 1);
+
+// Consumes the sequence and collects its elements in traversal order.
+def ToArray = fn<S, A>(source: S) -> Array<A> where Iterable<S>, Iterable::Item<S> ~ A => [value for value in source];

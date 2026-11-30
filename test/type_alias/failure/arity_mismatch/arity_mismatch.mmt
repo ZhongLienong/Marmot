@@ -1,0 +1,13 @@
+
+
+// Test: too many arguments for a parameterised alias.
+// Expected: a diagnostic naming the alias and the count it declares.
+
+type Box<T> =
+{
+    item: T
+};
+
+alias BoxAlias<T> = Box<T>;
+
+def boxed: BoxAlias<Int, Text> = Box(1);

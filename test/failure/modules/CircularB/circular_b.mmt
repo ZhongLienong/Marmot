@@ -1,0 +1,15 @@
+// Test: circular dependency B -> A (part of circular test)
+
+
+export { FuncB }
+
+import { CircularA }
+use CircularA.
+{
+    FuncA
+}
+
+def FuncB = fn() -> Float =>
+{
+    FuncA() + 2.0
+};

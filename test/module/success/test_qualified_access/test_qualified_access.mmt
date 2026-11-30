@@ -1,0 +1,8 @@
+// Test: Qualified access to exported symbols should work
+
+import { FixtureMath }
+
+// Using qualified names - should work
+def test_qualified = fn() -> Int => FixtureMath::add(FixtureMath::multiply(5, 3), 2);
+
+def main = fn() -> Int => test_qualified();

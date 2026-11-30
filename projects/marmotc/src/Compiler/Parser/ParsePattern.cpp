@@ -40,9 +40,9 @@ Parser::ConstructorResolutionResult Parser::ResolveConstructorName(const Token& 
 	if (use_import_resolution.m_status == UseImportResolutionStatus::Resolved)
 	{
 		const std::string& module_name = use_import_resolution.m_module_name;
-		if (m_context.m_imports.TypesByModule().contains(module_name))
+		if (m_context.m_imports->TypesByModule().contains(module_name))
 		{
-			const TypeEnvironment& env = m_context.m_imports.TypesByModule().at(module_name);
+			const TypeEnvironment& env = m_context.m_imports->TypesByModule().at(module_name);
 			if (env.contains(lookup_base))
 			{
 				std::shared_ptr<MarmotType> type = env.at(lookup_base);
@@ -69,8 +69,8 @@ Parser::ConstructorResolutionResult Parser::ResolveConstructorName(const Token& 
 	// an imported module, and the type it exports carries the constructor.
 	if (separator_pos != std::string::npos)
 	{
-		const std::unordered_map<std::string, TypeEnvironment>::const_iterator module_it = m_context.m_imports.TypesByModule().find(lookup_base);
-		if (module_it != m_context.m_imports.TypesByModule().cend())
+		const std::unordered_map<std::string, TypeEnvironment>::const_iterator module_it = m_context.m_imports->TypesByModule().find(lookup_base);
+		if (module_it != m_context.m_imports->TypesByModule().cend())
 		{
 			const std::string symbol_name = mangled_name.substr(separator_pos + NameSeparator.length());
 			const size_t member_pos = symbol_name.find(NameSeparator);
@@ -113,8 +113,8 @@ std::string Parser::DescribeUnknownConstructor(const std::string& qualified_name
 {
 	std::string qualifier = ExtractQualifier(qualified_name);
 	const std::string constructor = ExtractSymbolName(qualified_name);
-	const std::unordered_map<std::string, TypeEnvironment>::const_iterator module_types = m_context.m_imports.TypesByModule().find(ExtractQualifier(qualifier));
-	const bool is_imported_type = (module_types != m_context.m_imports.TypesByModule().cend()) && module_types->second.contains(ExtractSymbolName(qualifier));
+	const std::unordered_map<std::string, TypeEnvironment>::const_iterator module_types = m_context.m_imports->TypesByModule().find(ExtractQualifier(qualifier));
+	const bool is_imported_type = (module_types != m_context.m_imports->TypesByModule().cend()) && module_types->second.contains(ExtractSymbolName(qualifier));
 	if ((FindTypeScope(qualifier) != m_state.m_scopes.crend()) || is_imported_type || IsModuleVisible(qualifier))
 	{
 		return std::format("'{}' has no constructor '{}'.", qualifier, constructor);

@@ -105,7 +105,7 @@ TEST_CASE("A frame of more than 255 slots pushes its placeholders in several ins
 		| std::ranges::to<std::string>();
 	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(std::format
 	(
-		R"(module Wide
+		R"(
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 def Total = fn(n: Int) -> Int => {{
 {}	{}
@@ -118,7 +118,7 @@ Print(Total(1) as Text);
 	REQUIRE(lowered.HasValue());
 
 	BytecodeModule bytecode = RequireBytecode(lowered.Value());
-	REQUIRE(bytecode.m_procedure_names[1u] == "Total@Wide");
+	REQUIRE(bytecode.m_procedure_names[1u] == "Total@test");
 	const BytecodeStream& total = bytecode.m_procedures[1u];
 	REQUIRE(total.ReadByteCode(0) == OpCode::PUSH_PLACEHOLDER);
 	CHECK(static_cast<int>(total.ReadByteCode(1)) == 255);

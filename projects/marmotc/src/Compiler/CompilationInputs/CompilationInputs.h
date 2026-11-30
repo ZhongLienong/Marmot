@@ -25,7 +25,6 @@ public:
 private:
 	std::vector<std::filesystem::path> m_search_paths;
 	ModuleLocations m_module_roots;
-	ModuleLocations m_module_files;
 	std::unordered_map<std::string, NativeLibraryPolicy> m_native_library_policies;
 	std::shared_ptr<const SourceOverlays> m_source_overlays;
 	bool m_emit_marmot_ir = false;
@@ -42,8 +41,6 @@ public:
 
 	CompilationInputs WithModuleRoots(ModuleLocations roots) &&;
 	const ModuleLocations& ModuleRoots() const;
-	CompilationInputs WithModuleFiles(ModuleLocations files) &&;
-	const ModuleLocations& ModuleFiles() const;
 
 	// Immutable editor buffers shared by the import readers.
 	CompilationInputs WithSourceOverlays(SourceOverlays overlays) &&;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <queue>
+#include <span>
 #include <string_view>
 #include <functional>
 #include <unordered_map>
@@ -14,6 +15,8 @@
 #include "Compiler/Result/Result.h"
 #include "Support/Expected.h"
 #include "Support/Optional.h"
+
+struct ModuleSourceFile;
 
 class Parser
 {
@@ -101,7 +104,7 @@ private:
 
 	struct ParseContext
 	{
-		const ModuleImports& m_imports;
+		const ModuleImports* m_imports;
 		TokenStream m_tokens;
 		std::string m_file_name;
 		const ModuleDeclaration* m_current_module = nullptr;
@@ -217,6 +220,7 @@ private:
 	ParseContext m_context;
 	ParseState m_state;
 	std::vector<CompilerWarning> m_warnings;
+	std::string m_initialization_file;
 	struct DeferredOrderingDerivation
 	{
 		DerivedDeclarationGenerator m_generator;
@@ -249,6 +253,8 @@ public:
 	Parser(TokenStream&& tokens, std::string_view file_name, const std::vector<std::string>& source_lines, const ModuleImports& imports, const std::vector<UseImport>& use_imports, const ModuleDeclaration* module_decl);
 
 	MarmotResult::ParserResult Parse();
+	MarmotResult::ParserResult ParseFiles(std::span<ModuleSourceFile> sources, std::span<const ModuleImports> file_imports);
+	[[nodiscard]] const std::string& InitializationFile() const { return m_initialization_file; }
 
 	const std::vector<CompilerWarning>& GetWarnings() const;
 

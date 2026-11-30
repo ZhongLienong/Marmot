@@ -6,31 +6,31 @@
   "valid": [
     {
       "name": "minimal",
-      "source": "format/mmc/sources/minimal.mmt",
+      "source": "format/mmc/sources/minimal/minimal.mmt",
       "exit_code": 0,
       "stdout": ""
     },
     {
       "name": "control",
-      "source": "format/mmc/sources/control.mmt",
+      "source": "format/mmc/sources/control/control.mmt",
       "exit_code": 0,
       "stdout": "",
       "stderr": "large\n"
     },
     {
       "name": "embedded_error",
-      "source": "format/mmc/sources/embedded_error.mmt",
+      "source": "format/mmc/sources/embedded_error/embedded_error.mmt",
       "embed_sources": true,
       "exit_code": 1,
       "stdout_contains": [
         "error[IndexOutOfBounds]",
         "def missing = values[4];",
-        "format/mmc/sources/embedded_error.mmt:5"
+        "format/mmc/sources/embedded_error/embedded_error.mmt:5"
       ]
     },
     {
       "name": "native",
-      "source": "format/mmc/sources/native.mmt",
+      "source": "format/mmc/sources/native/native.mmt",
       "native_library": true,
       "exit_code": 0,
       "stdout": "42\n"

@@ -89,11 +89,11 @@ often got wrong:
 
 - **There is no entry function.** A program is its top-level statements, run in
   order. A definition named `main` is an ordinary definition and never runs.
-- **A function may name a definition that comes after it**, which is how two
-  functions call each other. Nothing is hoisted: a statement that runs may only
-  use definitions that have already run, including through the functions it
-  calls, and the compiler checks that. A definition used before the checker
-  reaches it needs its type written on it.
+- **Named functions are available before module initialization.** A module's
+  executable code and value initializers live in one source file and run in
+  source order. A value must initialize before code reads it, including reads
+  through function calls. A definition used before the checker reaches it
+  needs its type written on it.
 - **Types and instances may be declared in any order.** A type may name one
   declared below it, and two types may hold each other; generic ones that do
   use the same parameter names (`Tree<T>` and `Forest<T>`).
@@ -103,7 +103,7 @@ often got wrong:
   first. The VM has 524,288 call frames and 1,048,576 value slots.
 - **Operators use conventional precedence**: `a + b * c` means `a + (b * c)`.
   Parentheses override grouping. Arithmetic and bitwise overloads are the
-  operation classes exported by `MarmotPrelude/Numeric.mmt`.
+  operation classes exported by `MarmotPrelude/Numeric/Numeric.mmt`.
 - **A bare name is local or `use`d.** Anything else is qualified —
   `Module::name`, `Module::Type`, `Module::Union::Member`. This holds for
   values, types and constructors alike.
@@ -120,7 +120,8 @@ often got wrong:
 
 Tests under `test/` import the prelude by module name, such as `import { IO }`. Run
 them with the checkout's test runner so the build uses this checkout's prelude.
-The test build plan reads fixture locations from `test/module-files.json`.
+Each test module has its own directory. The checkout's shared import fixtures
+live under `test/modules` and `test/failure/modules`.
 
 ## Compiler invariants
 

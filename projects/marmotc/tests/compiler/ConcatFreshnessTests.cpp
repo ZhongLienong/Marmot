@@ -15,8 +15,8 @@ namespace
 	// nothing else can see is EXTEND_TEXT; on a name, which other code can
 	// still read, or on a text literal, which every load shares, it is
 	// CONCAT_TEXT. All go through the MarmotIR optimizer, because
-	// test/prelude/success/concat_does_not_mutate_aliases.mmt and
-	// test/text/literal_left_of_concat.mmt prove the same property only by
+	// test/prelude/success/concat_does_not_mutate_aliases/concat_does_not_mutate_aliases.mmt and
+	// test/text/literal_left_of_concat/literal_left_of_concat.mmt prove the same property only by
 	// their output: if a pass folded their probes away, they would keep
 	// passing while they stopped testing anything.
 
@@ -70,7 +70,7 @@ namespace
 	// The right operand is read through an array index so nothing that
 	// inspects only the AST's leaves can mistake it for a literal.
 	const std::string LITERAL_LEFT_SOURCE =
-		"module LiteralLeftProbe\n"
+		"\n"
 		"\n"
 		"def src : Array<Text> = [\"y\"];\n"
 		"def rt = src[0];\n"
@@ -78,7 +78,7 @@ namespace
 
 	// The inner `++` is fresh, so the outer one may extend it in place.
 	const std::string CHAIN_SOURCE =
-		"module ChainProbe\n"
+		"\n"
 		"\n"
 		"def src : Array<Text> = [\"y\"];\n"
 		"def rt = src[0];\n"
@@ -87,7 +87,7 @@ namespace
 	// SCCP folds the inner `++` into a text constant, which the outer one
 	// must then not extend.
 	const std::string FOLDED_CHAIN_SOURCE =
-		"module FoldedChainProbe\n"
+		"\n"
 		"\n"
 		"def src : Array<Text> = [\"z\"];\n"
 		"def rt = src[0];\n"
@@ -96,7 +96,7 @@ namespace
 	// The Case 1 shape: the left operand is a name bound earlier, never a
 	// literal, so it must not be extended in place.
 	const std::string CONCAT_SHAPE_SOURCE =
-		"module ConcatTextProbe\n"
+		"\n"
 		"\n"
 		"def a = \"x\";\n"
 		"def src : Array<Text> = [\"y\"];\n"

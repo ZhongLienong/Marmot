@@ -47,11 +47,11 @@ TEST_CASE("VM executes file-backed runtime behavior inside a temporary directory
 {
 	const MarmotTest::TempDir temp_dir("marmot-runtime-files");
 	const std::filesystem::path data_file_path = temp_dir.Path() / "state.txt";
-	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeFileIO.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeFileIO" / "RuntimeFileIO.mmt";
 
 	const std::string source_code = std::format
 	(
-		R"(module RuntimeFileIO
+		R"(
 import {{ IO, Result }}
 use IO.{{IOError}}
 use Result.{{Result}}
@@ -96,11 +96,11 @@ TEST_CASE("VM reports reading a directory as an IO error", "[runtime][vm][filesy
 	const MarmotTest::TempDir temp_dir("marmot-runtime-directory");
 	const std::filesystem::path directory_path = temp_dir.Path() / "folder";
 	std::filesystem::create_directories(directory_path);
-	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeDirectoryRead.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeDirectoryRead" / "RuntimeDirectoryRead.mmt";
 
 	const std::string source_code = std::format
 	(
-		R"(module RuntimeDirectoryRead
+		R"(
 import {{ IO, Result }}
 use Result.{{Result}}
 match IO::TryReadFile("{}") with
@@ -125,7 +125,7 @@ match IO::TryReadBinaryFile("{}") with
 TEST_CASE("VM captures stderr emitted by runtime code", "[runtime][vm][stderr]")
 {
 
-	const std::string source_code = R"(module RuntimeStderr
+	const std::string source_code = R"(
 import { IO }
 IO::PrintErrorLine("panic on stderr");
 def main = fn() -> Int => 0;
@@ -143,7 +143,7 @@ def main = fn() -> Int => 0;
 TEST_CASE("VM gives a closure the same result on repeated calls inside one scope", "[runtime][vm][closure]")
 {
 
-	const std::string source_code = R"(module RuntimeClosure
+	const std::string source_code = R"(
 import { IO }
 def values = {
 	def y = 5;
@@ -173,7 +173,7 @@ def main = fn() -> Int => 0;
 TEST_CASE("VM executes tuple destructuring and backward ranges in-process", "[runtime][vm][aggregate]")
 {
 
-	const std::string source_code = R"(module RuntimeAggregate
+	const std::string source_code = R"(
 import { IO }
 def pair = (2, 3);
 def tuple_sum = match pair with
@@ -200,12 +200,13 @@ def main = fn() -> Int => 0;
 TEST_CASE("VM reports deterministic runtime errors for invalid array access", "[runtime][vm][error]")
 {
 	const MarmotTest::TempDir temp_dir("marmot-runtime-error");
-	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeError.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeError" / "RuntimeError.mmt";
 	const std::string source_code =
-		R"(module RuntimeError
+		R"(
 def value = [1, 2][4];
 def main = fn() -> Int => 0;
 )";
+	std::filesystem::create_directories(source_file_path.parent_path());
 	std::ofstream(source_file_path) << source_code;
 
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> run_result =
@@ -227,13 +228,14 @@ def main = fn() -> Int => 0;
 TEST_CASE("VM collapses recursive frames for stack overflow diagnostics", "[runtime][vm][error][stack]")
 {
 	const MarmotTest::TempDir temp_dir("marmot-runtime-stack-overflow");
-	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeStackOverflow.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeStackOverflow" / "RuntimeStackOverflow.mmt";
 	const std::string source_code =
-		R"(module RuntimeStackOverflow
+		R"(
 def recurse = fn(n : Int) -> Int => recurse(n + 1) + 1;
 def value = recurse(0);
 def main = fn() -> Int => 0;
 )";
+	std::filesystem::create_directories(source_file_path.parent_path());
 	std::ofstream(source_file_path) << source_code;
 
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> run_result =
@@ -255,14 +257,15 @@ TEST_CASE("VM reports a stack overflow in the function that overflowed", "[runti
 	// The overflow was reported at the last place the dispatch loop had stored
 	// its instruction pointer: here, inside Helper, which had already returned.
 	const MarmotTest::TempDir temp_dir("marmot-runtime-stack-overflow-location");
-	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeStackOverflowLocation.mmt";
+	const std::filesystem::path source_file_path = temp_dir.Path() / "RuntimeStackOverflowLocation" / "RuntimeStackOverflowLocation.mmt";
 	const std::string source_code =
-		R"(module RuntimeStackOverflowLocation
+		R"(
 def Helper = fn(values: Array<Int>) -> Int => values[0];
 def helped = Helper([1, 2]);
 def Deep = fn(n: Int) -> Int => if n == 0 then 0 else 1 + Deep(n - 1);
 def value = Deep(1000000);
 )";
+	std::filesystem::create_directories(source_file_path.parent_path());
 	std::ofstream(source_file_path) << source_code;
 
 	const MarmotCompiler::Expected<MarmotTest::ExecutedSnippet, CompilerError> run_result =
@@ -280,10 +283,14 @@ TEST_CASE("VM reports an error inside an imported generic in the generic's own f
 	// The specialization is emitted in the importing module, and was reported
 	// in that module's file at a line of the generic's.
 	const MarmotTest::TempDir temp_dir("marmot-runtime-generic-origin");
-	const std::filesystem::path library_path = temp_dir.Path() / "GenericOriginLib.mmt";
-	std::ofstream(library_path) << "module GenericOriginLib\npublic export { Sixth }\n\ndef Sixth = fn<T>(values: Array<T>) -> T => values[5];\n";
-	const std::filesystem::path source_file_path = temp_dir.Path() / "GenericOriginMain.mmt";
-	const std::string source_code = R"(module GenericOriginMain
+	const std::filesystem::path library_directory = temp_dir.Path() / "GenericOriginLib";
+	std::filesystem::create_directory(library_directory);
+	const std::filesystem::path library_path = library_directory / "GenericOriginLib.mmt";
+	std::ofstream(library_path) << "\nexport { Sixth }\n\ndef Sixth = fn<T>(values: Array<T>) -> T => values[5];\n";
+	const std::filesystem::path source_directory = temp_dir.Path() / "GenericOriginMain";
+	std::filesystem::create_directory(source_directory);
+	const std::filesystem::path source_file_path = source_directory / "GenericOriginMain.mmt";
+	const std::string source_code = R"(
 import { GenericOriginLib }
 def value = GenericOriginLib::Sixth([1, 2]);
 )";
@@ -303,7 +310,7 @@ def value = GenericOriginLib::Sixth([1, 2]);
 TEST_CASE("VM renders runtime source context from embedded executable metadata", "[runtime][vm][error][embedded]")
 {
 	const std::string source_code =
-		R"(module EmbeddedRuntimeError
+		R"(
 def value = [1, 2][4];
 def main = fn() -> Int => 0;
 )";
@@ -320,7 +327,7 @@ def main = fn() -> Int => 0;
 TEST_CASE("VM reports division by zero as a structured runtime error", "[runtime][vm][error][division]")
 {
 	const std::string source_code =
-		R"(module RuntimeDivision
+		R"(
 def value = 10 / 0;
 def main = fn() -> Int => 0;
 )";

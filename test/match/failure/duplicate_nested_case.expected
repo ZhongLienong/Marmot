@@ -1,6 +1,0 @@
-Compilation failed :(
-Type Checker Error at test/match/failure/duplicate_nested_case.mmt:16
-   |
-16 |     case Result::Err(Code::Alpha()) => "alpha again"
-   |     ^^^^ The cases above already match every value this one does, so it can never run.
-   |

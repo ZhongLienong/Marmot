@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/definition/failure/refutable_binding/refutable_binding.mmt:3
+  |
+3 | def (0, value) = (0, 1);
+  |      ^ Expected a name, '_', tuple, or named record in a binding pattern.
+  |

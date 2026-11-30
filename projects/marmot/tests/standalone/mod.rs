@@ -24,7 +24,7 @@ fn launch(program: &Path, directory: &Path, args: &[&str]) -> Output {
 fn only_the_executable_is_needed_after_deployment() {
     let Some(compiler) = compiler() else { return };
     let project = greeter_project("standalone");
-    let output = format!("dist/{}", executable_name("独立 app"));
+    let output = format!("dist/{}", executable_name("ç‹¬ç«‹ app"));
     let built = marmot(
         &compiler,
         &project.0,
@@ -42,7 +42,7 @@ fn only_the_executable_is_needed_after_deployment() {
     );
 
     let deployed = Project::new("standalone-deployed");
-    let executable = deployed.path(&executable_name("独立 app"));
+    let executable = deployed.path(&executable_name("ç‹¬ç«‹ app"));
     std::fs::copy(project.path(&output), &executable).unwrap();
     drop(project);
 
@@ -62,16 +62,16 @@ fn standalone_defaults_to_the_entry_name_and_preserves_program_exit_codes() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("standalone-exit");
     project.write(
-        "Exit.mmt",
-        "module ExitProgram\nimport { System }\nSystem::Exit(7);\n",
+        "Exit/Exit.mmt",
+        "\nimport { System }\nSystem::Exit(7);\n",
     );
     succeeded(&marmot(
         &compiler,
         &project.0,
-        &["build", "Exit.mmt", "--executable"],
+        &["build", "Exit/Exit.mmt", "--executable"],
     ));
     let program = project.path(&executable_name("Exit"));
-    std::fs::remove_file(project.path("Exit.mmt")).unwrap();
+    std::fs::remove_file(project.path("Exit/Exit.mmt")).unwrap();
     let ran = launch(&program, &project.0, &[]);
     assert_eq!(ran.status.code(), Some(7));
 }
@@ -104,17 +104,17 @@ fn standalone_runtime_errors_keep_their_source_after_it_is_deleted() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("standalone-error");
     project.write(
-        "Bad.mmt",
-        "module Bad\nimport { IO }\nIO::PrintLine((\"bad\" as Int) as Text);\n",
+        "Bad/Bad.mmt",
+        "\nimport { IO }\nIO::PrintLine((\"bad\" as Int) as Text);\n",
     );
     succeeded(&marmot(
         &compiler,
         &project.0,
-        &["build", "Bad.mmt", "--executable"],
+        &["build", "Bad/Bad.mmt", "--executable"],
     ));
-    let expected = marmot(&compiler, &project.0, &["run", "Bad.mmt"]);
+    let expected = marmot(&compiler, &project.0, &["run", "Bad/Bad.mmt"]);
     assert!(!expected.status.success());
-    std::fs::remove_file(project.path("Bad.mmt")).unwrap();
+    std::fs::remove_file(project.path("Bad/Bad.mmt")).unwrap();
     let ran = launch(&project.path(&executable_name("Bad")), &project.0, &[]);
     assert_eq!(ran.status.code(), expected.status.code());
     assert_eq!(ran.stdout, expected.stdout);
@@ -132,7 +132,7 @@ fn a_failed_build_leaves_the_existing_executable_in_place() {
         &["build", "--executable", "-o", &output],
     ));
     let original = std::fs::read(project.path(&output)).unwrap();
-    project.write("src/Main.mmt", "module Main\ndef broken = ;\n");
+    project.write("src/Main/Main.mmt", "\ndef broken = ;\n");
     let failed = marmot(
         &compiler,
         &project.0,
@@ -179,11 +179,11 @@ fn native_libraries_are_bundled_and_extracted_for_each_process() {
     let project = Project::new("standalone-native");
     project.write(
         "package.marmot",
-        "[package]\nname = \"Native\"\nversion = \"1.0.0\"\n\n[package.modules]\nmain = \"Main.mmt\"\n\n[ffi]\nenabled = true\nlibrary_name = \"marmot_test_native\"\n\n[prebuilt.windows_x64]\npath = \"lib/prebuilt.bin\"\n\n[prebuilt.linux_x86_64]\npath = \"lib/prebuilt.bin\"\n",
+        "[package]\nname = \"Native\"\nversion = \"1.0.0\"\n\n[package.modules]\nmain = \"Main\"\n\n[ffi]\nenabled = true\nlibrary_name = \"marmot_test_native\"\n\n[prebuilt.windows_x64]\npath = \"lib/prebuilt.bin\"\n\n[prebuilt.linux_x86_64]\npath = \"lib/prebuilt.bin\"\n",
     );
     project.write(
-        "Main.mmt",
-        "module Main\nimport { IO }\nforeign \"marmot_test_answer\" Answer : fn() -> Int from \"marmot_test_native\";\nIO::PrintLine(Answer() as Text);\n",
+        "Main/Main.mmt",
+        "\nimport { IO }\nforeign \"marmot_test_answer\" Answer : fn() -> Int from \"marmot_test_native\";\nIO::PrintLine(Answer() as Text);\n",
     );
     std::fs::create_dir_all(project.path("lib")).unwrap();
     std::fs::copy(library, project.path("lib/prebuilt.bin")).unwrap();

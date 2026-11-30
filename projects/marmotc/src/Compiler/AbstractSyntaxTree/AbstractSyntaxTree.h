@@ -222,6 +222,8 @@ public:
 
 	StatementUnion& operator*();
 	const StatementUnion& operator*() const;
+	[[nodiscard]] bool IsStaticModuleBinding() const;
+	[[nodiscard]] bool RunsDuringModuleInitialization() const;
 };
 
 using MarmotProgramTree = std::vector<std::unique_ptr<MarmotStatement>>;

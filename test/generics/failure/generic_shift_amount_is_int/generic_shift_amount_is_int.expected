@@ -1,0 +1,6 @@
+Compilation failed :(
+Type Checker Error at test/generics/failure/generic_shift_amount_is_int/generic_shift_amount_is_int.mmt:7
+  |
+7 | def Shift = fn<T>(amount: T) -> Int where Numeric<T> => 1 << amount;
+  |                                                           ^^ Call expression type error: no matching concrete instance for 'ShiftLeft::ShiftLeft'
+  |

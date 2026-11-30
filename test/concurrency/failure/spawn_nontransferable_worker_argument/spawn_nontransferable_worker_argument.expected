@@ -1,0 +1,7 @@
+Compilation failed :( 
+Type Checker Error at test/concurrency/failure/spawn_nontransferable_worker_argument/spawn_nontransferable_worker_argument.mmt:16
+   |
+16 | def nested = Concurrency::Spawn(produced, Rejoin);
+   |              ^^^^^^^^^^^ Type Worker<Int> does not satisfy constraint Transferable<Worker<Int>> - no matching instance found
+   |
+  | Worker values cannot cross worker boundaries.

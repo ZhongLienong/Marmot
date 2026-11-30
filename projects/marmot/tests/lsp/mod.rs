@@ -140,15 +140,15 @@ fn diagnostics_for<'a>(reports: &'a [Value], uri: &str) -> &'a Value {
 fn lsp_checks_unsaved_imports_and_clears_versioned_utf16_diagnostics() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("lsp");
-    let main = "module Main\n\nimport { Helper }\n\ndef answer: Int = Helper::value;\n";
-    let helper = "module Helper\npublic export { value }\n\ndef value = 1;\n";
-    project.write("project.marmot", "[project]\nentry = \"src/Main.mmt\"\n");
-    project.write("src/Main.mmt", main);
-    project.write("src/Helper.mmt", helper);
-    let main_uri = Url::from_file_path(project.path("src/Main.mmt"))
+    let main = "\n\nimport { Helper }\n\ndef answer: Int = Helper::value;\n";
+    let helper = "\nexport { value }\n\ndef value = 1;\n";
+    project.write("project.marmot", "[project]\nentry = \"src/Main\"\n");
+    project.write("src/Main/Main.mmt", main);
+    project.write("src/Helper/Helper.mmt", helper);
+    let main_uri = Url::from_file_path(project.path("src/Main/Main.mmt"))
         .unwrap()
         .to_string();
-    let helper_uri = Url::from_file_path(project.path("src/Helper.mmt"))
+    let helper_uri = Url::from_file_path(project.path("src/Helper/Helper.mmt"))
         .unwrap()
         .to_string();
 
@@ -160,7 +160,7 @@ fn lsp_checks_unsaved_imports_and_clears_versioned_utf16_diagnostics() {
     }
 
     let bad_helper =
-        "module Helper\npublic export { value }\n\ndef value = { \"café 😀\"; missing };\n";
+        "\nexport { value }\n\ndef value = { \"caf\u{e9} \u{1f600}\"; missing };\n";
     server.change(&helper_uri, 2, bad_helper);
     let reports = server.diagnostics(2);
     let report = diagnostics_for(&reports, &helper_uri);
@@ -177,7 +177,7 @@ fn lsp_checks_unsaved_imports_and_clears_versioned_utf16_diagnostics() {
         })
     );
 
-    let changed_type = "module Helper\npublic export { value }\n\ndef value = \"changed\";\n";
+    let changed_type = "\nexport { value }\n\ndef value = \"changed\";\n";
     server.change(&helper_uri, 3, changed_type);
     let reports = server.diagnostics(2);
     let importer = diagnostics_for(&reports, &main_uri);
@@ -200,7 +200,7 @@ fn lsp_checks_unsaved_imports_and_clears_versioned_utf16_diagnostics() {
         diagnostics_for(&reports, &helper_uri)["diagnostics"],
         json!([])
     );
-    assert_eq!(project.read("src/Helper.mmt"), helper);
+    assert_eq!(project.read("src/Helper/Helper.mmt"), helper);
     assert!(!project.path("marmot.lock").exists());
     server.shutdown();
 }
@@ -210,7 +210,7 @@ fn lsp_definitions_follow_unsaved_imports_and_local_bindings() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("lsp-definitions");
     let main = concat!(
-        "module Main\n",
+        "\n",
         "import { Helper, Facade }\n",
         "use Helper.{value}\n",
         "def answer = (\"caf\u{e9} \u{1f600}\", Helper::value);\n",
@@ -226,18 +226,18 @@ fn lsp_definitions_follow_unsaved_imports_and_local_bindings() {
         "    (item, nested)\n",
         "};\n",
     );
-    let helper = "module Helper\npublic export { value }\n\ndef value = 1;\n";
+    let helper = "\nexport { value }\n\ndef value = 1;\n";
     let moved_helper =
-        "module Helper\npublic export { value }\n\n\ndef _ = \"x\u{1f600}\"; def value = 2;\n";
-    let facade = "module Facade\npublic export { value }\nimport { Helper }\n";
-    project.write("project.marmot", "[project]\nentry = \"src/Main.mmt\"\n");
-    project.write("src/Main.mmt", main);
-    project.write("src/Helper.mmt", helper);
-    project.write("src/Facade.mmt", facade);
-    let main_uri = Url::from_file_path(project.path("src/Main.mmt"))
+        "\nexport { value }\n\n\ndef _ = \"x\u{1f600}\"; def value = 2;\n";
+    let facade = "\nexport { Helper::value }\nimport { Helper }\n";
+    project.write("project.marmot", "[project]\nentry = \"src/Main\"\n");
+    project.write("src/Main/Main.mmt", main);
+    project.write("src/Helper/Helper.mmt", helper);
+    project.write("src/Facade/Facade.mmt", facade);
+    let main_uri = Url::from_file_path(project.path("src/Main/Main.mmt"))
         .unwrap()
         .to_string();
-    let helper_path = project.path("src/Helper.mmt");
+    let helper_path = project.path("src/Helper/Helper.mmt");
     let helper_uri = Url::from_file_path(&helper_path).unwrap().to_string();
 
     let mut server = LanguageServer::start(&compiler, &project.0);
@@ -282,7 +282,7 @@ fn lsp_definitions_follow_unsaved_imports_and_local_bindings() {
         }),
     );
     assert_eq!(result, location(&helper_uri, 4, 19, 24));
-    assert_eq!(project.read("src/Helper.mmt"), helper);
+    assert_eq!(project.read("src/Helper/Helper.mmt"), helper);
     server.shutdown();
 }
 
@@ -291,7 +291,7 @@ fn lsp_hover_shows_checked_types_and_declaration_comments() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("lsp-hover");
     let main = concat!(
-        "module Main\n",
+        "\n",
         "import { Helper, Facade }\n",
         "use Helper.{value}\n",
         "def result = (\"\u{1f600}\", Facade::value, Helper::Echo(value));\n",
@@ -309,8 +309,8 @@ fn lsp_hover_shows_checked_types_and_declaration_comments() {
         "def documented = 7;\n",
     );
     let helper = concat!(
-        "module Helper\n",
-        "public export { value, Echo }\n",
+        "\n",
+        "export { value, Echo }\n",
         "/// The original value.\n",
         "///\n",
         "/// A second paragraph.\n",
@@ -318,15 +318,16 @@ fn lsp_hover_shows_checked_types_and_declaration_comments() {
         "// An implementation comment.\n",
         "def Echo = fn<Item>(input: Item) -> Item => input;\n",
     );
-    let facade = "module Facade\npublic export { value }\nimport { Helper }\n";
-    project.write("project.marmot", "[project]\nentry = \"src/Main.mmt\"\n");
-    project.write("src/Main.mmt", main);
-    project.write("src/Helper.mmt", helper);
-    project.write("src/Facade.mmt", facade);
-    let main_uri = Url::from_file_path(project.path("src/Main.mmt"))
+    let facade = "\nexport { Helper::value }\nimport { Helper }\n";
+    project.write("project.marmot", "[project]\nentry = \"src/Main\"\n");
+    project.write("src/Main/Main.mmt", main);
+    project.write("src/Helper/Extra.mmt", "def Marker = fn() -> Int => 1\n");
+    project.write("src/Helper/Helper.mmt", helper);
+    project.write("src/Facade/Facade.mmt", facade);
+    let main_uri = Url::from_file_path(project.path("src/Main/Main.mmt"))
         .unwrap()
         .to_string();
-    let helper_uri = Url::from_file_path(project.path("src/Helper.mmt"))
+    let helper_uri = Url::from_file_path(project.path("src/Helper/Helper.mmt"))
         .unwrap()
         .to_string();
 
@@ -404,6 +405,6 @@ fn lsp_hover_shows_checked_types_and_declaration_comments() {
         hover(&mut server, &main_uri, 3, start + 9)["contents"]["value"],
         "Text\n\nThe edited value.\n\nA second paragraph."
     );
-    assert_eq!(project.read("src/Helper.mmt"), helper);
+    assert_eq!(project.read("src/Helper/Helper.mmt"), helper);
     server.shutdown();
 }

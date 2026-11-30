@@ -33,7 +33,7 @@ from lib.program import build_and_run
 
 
 def discover_benchmarks(root: Path) -> list[Path]:
-    return sorted((root / "benchmarks").glob("*.mmt"))
+    return sorted((root / "benchmarks").glob("*/*.mmt"))
 
 
 def check_benchmark(root: Path, marmot_exe: Path, benchmark: Path, env: dict[str, str]) -> Optional[str]:

@@ -1,0 +1,10 @@
+
+import { PrivateHelperInGenericLib, IO }
+
+def ints = [1, 2, 3];
+
+def words = ["a", "b"];
+
+IO::PrintLine(PrivateHelperInGenericLib::Scale(ints, 10) as Text);
+IO::PrintLine(PrivateHelperInGenericLib::Scale(words, 20) as Text);
+IO::PrintLine(PrivateHelperInGenericLib::Describe(ints, 30));

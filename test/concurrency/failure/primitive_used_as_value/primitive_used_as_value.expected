@@ -1,0 +1,6 @@
+Compilation failed :(
+Type Checker Error at test/concurrency/failure/primitive_used_as_value/primitive_used_as_value.mmt:7
+  |
+7 | def spawn = Concurrency::Spawn;
+  |             ^^^^^^^^^^^ Name access expression type error: 'Concurrency::Spawn' is a primitive, an instruction rather than a function, so it can only be called
+  |

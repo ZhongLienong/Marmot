@@ -1,7 +1,0 @@
-module GenericShiftAmountIsInt
-// A shift amount is an Int, never a generic parameter. Shifting by one reached
-// the MarmotIR verifier as an invalid ShlInt.
-
-import { Numeric }
-
-def Shift = fn<T>(amount: T) -> Int where Numeric<T> => 1 << amount;

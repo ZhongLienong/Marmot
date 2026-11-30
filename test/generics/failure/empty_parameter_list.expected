@@ -1,6 +1,0 @@
-Compilation failed :(
-Parser Error at test/generics/failure/empty_parameter_list.mmt:3
-  |
-3 | def Answer = fn<>() => 42;
-  |                 ^ Expected at least one generic parameter between '<' and '>'.
-  |

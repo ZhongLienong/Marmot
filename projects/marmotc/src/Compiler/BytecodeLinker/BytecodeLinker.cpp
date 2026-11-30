@@ -415,12 +415,6 @@ void BytecodeLinker::MergeGlobalVariables()
 
 void BytecodeLinker::ConcatenateBytecode(const std::vector<std::vector<size_t>>& import_indices)
 {
-	std::unordered_map<std::string, std::string> source_path_by_module;
-	for (const BytecodeModule& module : m_modules)
-	{
-		source_path_by_module.emplace(module.m_module_name, module.m_source_path.string());
-	}
-
 	for (auto&& [module, indices] : std::views::zip(m_modules, import_indices))
 	{
 		const size_t procedure_base = m_module_base_procedure_indices.at(module.m_module_name) + 1uz;
@@ -433,10 +427,7 @@ void BytecodeLinker::ConcatenateBytecode(const std::vector<std::vector<size_t>>&
 			BytecodeStream& procedure = module.m_procedures[index];
 			PatchProcedure(procedure, procedure_base, global_base, indices, strings, shapes);
 
-			// A specialization of an imported generic is named for the module it came from.
-			const std::string& name = module.m_procedure_names[index];
-			const auto owner = source_path_by_module.find(name.substr(name.rfind(MmcWire::MODULE_SEPARATOR) + 1u));
-			m_global_procedure_source_paths.emplace_back(owner != source_path_by_module.cend() ? owner->second : module.m_source_path.string());
+			m_global_procedure_source_paths.emplace_back(module.m_procedure_source_files[index]);
 			m_global_procedures.push_back(std::move(procedure));
 		}
 	}

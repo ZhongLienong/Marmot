@@ -1,0 +1,24 @@
+
+import { Concurrency, IO, Option, System }
+
+def channel: Channel<Int> = Concurrency::MakeChannel(1);
+
+def ready: Channel<Int> = Concurrency::MakeChannel(1);
+Concurrency::Send(channel, 42);
+
+def SendAnother = fn(target: Channel<Int>, signal: Channel<Int>) -> Bool => {
+    Concurrency::Send(signal, 1);
+    Concurrency::Send(target, 99)
+};
+
+def worker = Concurrency::Spawn((channel, ready), SendAnother);
+Concurrency::Receive(ready);
+System::Sleep(15);
+Concurrency::Discard(channel);
+IO::PrintLine
+(
+    "blocked send accepted=" ++ (Concurrency::JoinedOrPanic(Concurrency::Join(worker)) as Text)
+);
+IO::PrintLine("buffer discarded=" ++ (Option::OptionIsNone(Concurrency::Receive(channel)) as Text));
+Concurrency::Discard(channel);
+Concurrency::Close(ready);

@@ -4,7 +4,7 @@
 
 TEST_CASE("Function body failures restore constraints before checking the next declaration", "[typechecker][function-body]")
 {
-	const std::string declarations = R"(module FunctionBodyFailure
+	const std::string declarations = R"(
 class Show<T> { show: fn(value: T) -> Text; };
 class Check<T> { check: fn(value: T) -> Int; };
 def Display = fn<T>(value: T) -> Text where Show<T> => Show::show(value);
@@ -47,7 +47,7 @@ def Display = fn<T>(value: T) -> Text where Show<T> => Show::show(value);
 
 TEST_CASE("Successful function bodies do not discharge constraints of later declarations", "[typechecker][function-body]")
 {
-	const std::string source = R"(module SuccessfulFunctionBody
+	const std::string source = R"(
 class Show<T> { show: fn(value: T) -> Text; };
 def Display = fn<T>(value: T) -> Text where Show<T> => Show::show(value);
 def First = fn<T>(value: T) -> Int where Show<Int> => 1;
@@ -62,7 +62,7 @@ def after = fn(value: Int) -> Text => Display(value);
 
 TEST_CASE("Nested generic lambdas keep their own and enclosing constraints separate", "[typechecker][function-body]")
 {
-	const std::string source = R"(module NestedFunctionBody
+	const std::string source = R"(
 class Echo<T> { echo: fn(value: T) -> T; };
 def Outer = fn<T>(value: T) -> T where Echo<T> => {
     def inner = fn<U>(input: U) -> U where Echo<U> => Echo::echo(input);
@@ -79,7 +79,7 @@ def Outer = fn<T>(value: T) -> T where Echo<T> => {
 
 TEST_CASE("A failed inner lambda does not change the diagnostics of later function bodies", "[typechecker][function-body]")
 {
-	const std::string source = R"(module FailedNestedFunctionBody
+	const std::string source = R"(
 def Broken = fn<T>(value: T) -> T => {
     def inner = fn(input: Int) -> Text => input;
     value
@@ -96,7 +96,7 @@ def later = fn(value: Int) -> Bool => value;
 
 TEST_CASE("Generic and inferred lambdas keep their separate signature finalization", "[typechecker][function-body]")
 {
-	const std::string source = R"(module FunctionBodyFinalization
+	const std::string source = R"(
 def Identity = fn<T>(value: T) -> T => value;
 def number = Identity(1);
 def text = Identity("text");

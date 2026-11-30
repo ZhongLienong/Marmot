@@ -1,0 +1,20 @@
+
+import { IO, }
+
+// The reporter prints when it is created and each time it is called.
+
+def makeReporter = fn(label: Text) -> fn() -> Unit =>
+{
+    IO::PrintLine("built " ++ label);
+    fn() -> Unit => IO::PrintLine("ran " ++ label)
+};
+
+// Both reporters are built before either is run, so the four lines interleave
+// only if creation and invocation are genuinely separate.
+def first = makeReporter("first");
+
+def second = makeReporter("second");
+
+first();
+second();
+first();

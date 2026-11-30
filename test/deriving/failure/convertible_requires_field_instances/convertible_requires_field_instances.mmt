@@ -1,0 +1,15 @@
+
+import { Convertible }
+
+type Plain =
+{
+    n: Int
+};
+
+type Box<T> =
+{
+    value: T
+}
+deriving(Convertible);
+
+def shown = Box(Plain(1)) as Text;

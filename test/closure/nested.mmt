@@ -1,8 +1,0 @@
-module Nested
-import { IO, }
-
-def x = fn(y: Int) -> fn(Int) -> fn() -> Int => fn(z: Int) -> fn() -> Int => fn() -> Int => y + z;
-
-def f = x(5)(3);
-
-IO::PrintLine(f() as Text);  // Should print 8

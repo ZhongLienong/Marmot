@@ -1,0 +1,26 @@
+
+
+// Test: Nested generic types
+// Expected: Should compile - generics can be nested
+
+type Box<T> =
+{
+    value: T
+};
+
+type Pair<A, B> =
+{
+    first: A,
+    second: B
+};
+
+// Box containing a Pair
+def nested1 = Box(Pair(1, 2));
+
+// Pair of Boxes
+def nested2 = Pair(Box(10), Box(20));
+
+// Access nested values
+def inner_pair = nested1.value;
+
+def first_box = nested2.first;

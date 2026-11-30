@@ -1,0 +1,10 @@
+// Basic module example - standalone, no imports
+
+export { greet, add }
+
+def greet = fn() -> Int => 42;
+
+def add = fn(a: Int, b: Int) -> Int => a + b;
+
+// Internal function - not exported
+def helper = fn() -> Int => 100;

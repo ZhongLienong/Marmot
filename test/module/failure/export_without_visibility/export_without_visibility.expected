@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/module/failure/export_without_visibility/export_without_visibility.mmt:3
+  |
+3 | public export { Value }
+  | ^^^^^^ Expected expression.
+  |

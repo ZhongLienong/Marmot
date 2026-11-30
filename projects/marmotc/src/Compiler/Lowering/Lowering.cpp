@@ -117,10 +117,11 @@ CompilerError Lowering::ResolutionError(const MethodResolutionError& error, cons
 	return MarmotError::GenerateLoweringErrorWithContext(error.m_code, error.m_message, token.m_line, m_file_name, m_source_lines);
 }
 
-MarmotIRFunctionId Lowering::NewFunction(std::string name, TypeRef return_type, const Specialization& specialization)
+MarmotIRFunctionId Lowering::NewFunction(std::string name, TypeRef return_type, const Specialization& specialization, std::string_view source_file)
 {
 	MarmotIRFunction& function = m_functions.emplace_back(std::move(name), std::move(return_type));
 	function.m_source_module = specialization.m_source_module.ValueOr(std::string());
+	function.m_source_file = source_file.empty() ? m_file_name : source_file;
 	return MarmotIRFunctionId{ static_cast<uint32_t>(m_functions.size() - 1u) };
 }
 
@@ -172,10 +173,10 @@ Lowering::Emitted Lowering::ReserveTopLevelName(MarmotStatement& statement)
 			MarmotExpression::Function& function = definition.m_value->GetExpression<MarmotExpression::Function>();
 			if (!function.m_generic_params.empty())
 			{
-				m_self.RegisterGeneric(name, function.m_params, function.m_param_types, function.m_generic_params, function.m_constraints, function.m_return_type, function.m_body);
+				m_self.RegisterGeneric(definition.m_name, function.m_params, function.m_param_types, function.m_generic_params, function.m_constraints, function.m_return_type, function.m_body);
 				return {};
 			}
-			return m_self.ReserveFunction(name, ClosureType(definition.m_value->GetType()));
+			return m_self.ReserveFunction(definition.m_name, ClosureType(definition.m_value->GetType()));
 		}
 
 		Emitted operator()(MarmotStatement::PatternDefinition& definition) const
@@ -192,10 +193,10 @@ Lowering::Emitted Lowering::ReserveTopLevelName(MarmotStatement& statement)
 		{
 			if (!definition.m_generic_params.empty())
 			{
-				m_self.RegisterGeneric(definition.m_name.m_lexeme, definition.m_params, definition.m_param_types, definition.m_generic_params, definition.m_constraints, definition.m_return_type, definition.m_body);
+				m_self.RegisterGeneric(definition.m_name, definition.m_params, definition.m_param_types, definition.m_generic_params, definition.m_constraints, definition.m_return_type, definition.m_body);
 				return {};
 			}
-			return m_self.ReserveFunction(definition.m_name.m_lexeme, MarmotType::MakeFunctionType(definition.m_param_types, TypeRef(definition.m_return_type)));
+			return m_self.ReserveFunction(definition.m_name, MarmotType::MakeFunctionType(definition.m_param_types, TypeRef(definition.m_return_type)));
 		}
 
 		Emitted operator()(MarmotStatement::ForeignDefinition& foreign) const
@@ -233,11 +234,11 @@ Lowering::Emitted Lowering::ReserveTopLevelName(MarmotStatement& statement)
 				MarmotStatement::FunctionDefinition& method = instance_method.m_definition;
 				if (m_self.IsGenericMethod(instance, method))
 				{
-					m_self.RegisterGeneric(method.m_name.m_lexeme, method.m_params, method.m_param_types, method.m_generic_params, method.m_constraints, method.m_return_type, method.m_body);
+					m_self.RegisterGeneric(method.m_name, method.m_params, method.m_param_types, method.m_generic_params, method.m_constraints, method.m_return_type, method.m_body);
 					continue;
 				}
 
-				const Emitted reserved = m_self.ReserveFunction(method.m_name.m_lexeme, MarmotType::MakeFunctionType(method.m_param_types, TypeRef(method.m_return_type)));
+				const Emitted reserved = m_self.ReserveFunction(method.m_name, MarmotType::MakeFunctionType(method.m_param_types, TypeRef(method.m_return_type)));
 				if (!reserved.HasValue())
 				{
 					return reserved;
@@ -270,10 +271,10 @@ Lowering::Emitted Lowering::ReserveTopLevelName(MarmotStatement& statement)
 	return VisitNode(Reserver{ *this }, statement);
 }
 
-Lowering::Emitted Lowering::ReserveFunction(const std::string& name, const TypeRef& closure_type)
+Lowering::Emitted Lowering::ReserveFunction(const Token& name, const TypeRef& closure_type)
 {
-	const MarmotIRFunctionId function = NewFunction(name, closure_type->GetType<MarmotType::FunctionType>().m_return_type, m_specializations.front());
-	m_top_level_names.emplace(name, TopLevelName{ m_module.ReserveGlobal(name, closure_type), function });
+	const MarmotIRFunctionId function = NewFunction(name.m_lexeme, closure_type->GetType<MarmotType::FunctionType>().m_return_type, m_specializations.front(), name.m_file_name);
+	m_top_level_names.emplace(name.m_lexeme, TopLevelName{ m_module.ReserveGlobal(name.m_lexeme, closure_type), function });
 	return {};
 }
 
@@ -365,9 +366,11 @@ MarmotResult::Result<std::string> Lowering::ForeignName(const MarmotStatement::F
 
 // A generic's body moves out of this module's AST into its template, which the
 // modules that import it specialize too.
-void Lowering::RegisterGeneric(const std::string& name, const FunctionParameters& params, const std::vector<TypeRef>& param_types, const std::vector<Token>& generic_params, const std::vector<MarmotType::ClassConstraint>& constraints, const TypeRef& return_type, std::unique_ptr<MarmotExpression>& body)
+void Lowering::RegisterGeneric(const Token& name, const FunctionParameters& params, const std::vector<TypeRef>& param_types, const std::vector<Token>& generic_params, const std::vector<MarmotType::ClassConstraint>& constraints, const TypeRef& return_type, std::unique_ptr<MarmotExpression>& body)
 {
-	m_generics.Add(name, GenericFunctionInfo(name, params, param_types, generic_params, constraints, return_type, std::shared_ptr<const MarmotExpression>(std::move(body)), m_module_name));
+	GenericFunctionInfo generic(name.m_lexeme, params, param_types, generic_params, constraints, return_type, std::shared_ptr<const MarmotExpression>(std::move(body)), m_module_name);
+	generic.m_source_file = name.m_file_name;
+	m_generics.Add(name.m_lexeme, std::move(generic));
 }
 
 // Every value in MarmotIR has one type, so a method of an instance whose head

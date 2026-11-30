@@ -16,8 +16,8 @@ namespace
 	class DefinitionCollector : public MarmotAbstractSyntaxTreeWalker
 	{
 	public:
-		DefinitionCollector(const std::string& module_name, const std::unordered_map<int, std::string>& generic_parameter_names, const std::vector<int>& doc_comment_lines)
-			: m_module_name(module_name), m_generic_parameter_names(generic_parameter_names), m_doc_comment_lines(doc_comment_lines)
+		DefinitionCollector(const std::string& module_name, const std::unordered_map<int, std::string>& generic_parameter_names, const DocumentationLines& documentation)
+			: m_module_name(module_name), m_generic_parameter_names(generic_parameter_names), m_documentation(documentation)
 		{
 		}
 
@@ -38,7 +38,7 @@ namespace
 	private:
 		const std::string& m_module_name;
 		const std::unordered_map<int, std::string>& m_generic_parameter_names;
-		const std::vector<int>& m_doc_comment_lines;
+		const DocumentationLines& m_documentation;
 		ModuleDefinitions m_definitions;
 		std::unordered_map<BindingId, SymbolDeclaration> m_locals;
 		std::vector<std::pair<BindingId, SourceSpan>> m_local_references;
@@ -48,14 +48,20 @@ namespace
 			return m_module_name + NameSeparator.data() + name;
 		}
 
-		MarmotCompiler::Optional<int> DocumentationStart(int line) const
+		MarmotCompiler::Optional<int> DocumentationStart(const Token& name) const
 		{
-			auto first = std::ranges::lower_bound(m_doc_comment_lines, line - 1);
-			if (first == m_doc_comment_lines.end() || *first != line - 1)
+			const auto file = m_documentation.find(name.m_file_name);
+			if (file == m_documentation.end())
 			{
 				return MarmotCompiler::None;
 			}
-			while (first != m_doc_comment_lines.begin() && *(first - 1) == *first - 1)
+			const std::vector<int>& lines = file->second;
+			auto first = std::ranges::lower_bound(lines, name.m_line - 1);
+			if (first == lines.end() || *first != name.m_line - 1)
+			{
+				return MarmotCompiler::None;
+			}
+			while (first != lines.begin() && *(first - 1) == *first - 1)
 			{
 				--first;
 			}
@@ -77,7 +83,7 @@ namespace
 				return;
 			}
 			SourceSpan span = Span(name, { name.m_line, static_cast<size_t>(*name.m_column) + *name.m_source_length });
-			const MarmotCompiler::Optional<int> documentation_line = documentable ? DocumentationStart(name.m_line) : MarmotCompiler::None;
+			const MarmotCompiler::Optional<int> documentation_line = documentable ? DocumentationStart(name) : MarmotCompiler::None;
 			RecordType(span, type, documentation_line);
 			SymbolDeclaration declaration{ std::move(span), documentation_line };
 			if (binding)
@@ -197,7 +203,7 @@ namespace
 	};
 }
 
-ModuleDefinitions ModuleDefinitions::Collect(MarmotProgramTree& program, const std::string& module_name, const std::unordered_map<int, std::string>& generic_parameter_names, const std::vector<int>& doc_comment_lines)
+ModuleDefinitions ModuleDefinitions::Collect(MarmotProgramTree& program, const std::string& module_name, const std::unordered_map<int, std::string>& generic_parameter_names, const DocumentationLines& documentation)
 {
-	return DefinitionCollector(module_name, generic_parameter_names, doc_comment_lines).Collect(program);
+	return DefinitionCollector(module_name, generic_parameter_names, documentation).Collect(program);
 }

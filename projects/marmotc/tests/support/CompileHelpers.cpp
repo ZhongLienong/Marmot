@@ -70,21 +70,21 @@ namespace
 		}
 
 		BuildGraph build_graph = std::move(build_graph_result.Value());
-		std::unordered_map<std::string, BuildGraph::BuildNode>::iterator node_it = build_graph.m_nodes.find(source.FileName());
+		std::unordered_map<std::string, BuildGraph::BuildNode>::iterator node_it = build_graph.m_nodes.find(build_graph.m_entry);
 		if (node_it == build_graph.m_nodes.end())
 		{
 			return MarmotCompiler::Failure(CompilerError::Simple(CompilerStage::Module, "Failed to locate the prepared main module."));
 		}
 
 		MarmotCompiler::Optional<ModuleDeclaration> module_declaration = MarmotCompiler::None;
-		std::unordered_map<std::string, ModuleDeclaration>::const_iterator module_it = build_graph.m_module_declarations.find(source.FileName());
+		std::unordered_map<std::string, ModuleDeclaration>::const_iterator module_it = build_graph.m_module_declarations.find(build_graph.m_entry);
 		if (module_it != build_graph.m_module_declarations.end())
 		{
 			module_declaration = module_it->second;
 		}
 
-		TokenStream tokens = std::move(node_it->second.m_tokens);
-		std::vector<UseImport> use_imports = std::move(node_it->second.m_use_imports);
+		TokenStream tokens = std::move(node_it->second.m_sources.front().m_tokens);
+		std::vector<UseImport> use_imports = std::move(node_it->second.m_sources.front().m_use_imports);
 		return PreparedModule(std::move(source), std::move(tokens), std::move(module_declaration), std::move(use_imports));
 	}
 
@@ -294,7 +294,7 @@ namespace MarmotTest
 	MarmotResult::CompiledProgramReportResult CompileSnippetWithReport(std::string source_code, std::string file_name)
 	{
 
-		return MarmotDriver::CompileSourceWithReport(std::move(source_code), std::move(file_name));
+		return MarmotDriver::CompileSourceWithReport(std::move(source_code), SnippetPath(std::move(file_name)));
 	}
 
 	const MarmotResult::CompilerReport& CompilationReport(const MarmotResult::CompiledProgramReportResult& compilation_result)
@@ -309,7 +309,7 @@ namespace MarmotTest
 
 	MarmotResult::ExecutableDiagnosticsResult CompileSnippet(std::string source_code, std::string file_name)
 	{
-		return MarmotDriver::CompileSourceWithReport(std::move(source_code), std::move(file_name))
+		return MarmotDriver::CompileSourceWithReport(std::move(source_code), SnippetPath(std::move(file_name)))
 			.Transform([](MarmotResult::CompiledProgram&& program) { return std::move(program).TakeExecutable(); })
 			.TransformError([](MarmotResult::CompilerReport&& report) { return std::move(report.m_errors); });
 	}

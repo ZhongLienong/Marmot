@@ -1,0 +1,6 @@
+// Test: Transitive dependencies (A -> B -> C)
+// This file imports math_ops, which imports math_lib
+
+import { MathOps }
+
+def main = fn() -> Int => MathOps::compute(10);

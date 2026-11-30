@@ -1,6 +1,0 @@
-Compilation failed :(
-Type Checker Error at test/newtype/failure/rejects_representation.mmt:9
-  |
-9 | def result: Int = TakesMeters(raw);
-  |                                  ^ Expected type 'Meters' but got 'Int'
-  |

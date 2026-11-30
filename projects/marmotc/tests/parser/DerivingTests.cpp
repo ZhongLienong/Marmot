@@ -20,7 +20,7 @@ namespace
 
 TEST_CASE("Deriving preserves target order and type-name source anchors", "[parser][deriving]")
 {
-	const std::string source = R"(module DerivedOrder
+	const std::string source = R"(
 type Box<T> = Empty | Full(T) deriving (Transferable, Map, Equatable, Bind, Unwrap);
 def after = 0;
 )";
@@ -67,7 +67,7 @@ TEST_CASE("Deriving preserves each class target's generated method shape", "[par
 		{ "Transferable", "", 0u, 1u },
 		{ "Equatable", "Bool", 2u, 1u },
 		{ "Hashable", "Int", 1u, 1u },
-		{ "Orderable", "DeriveTargets::Outcome", 2u, 1u },
+		{ "Orderable", "Test::Outcome", 2u, 1u },
 		{ "Convertible", "Text", 1u, 2u }
 	};
 	for (const std::string_view declaration : { "type Sample = { value: Int }", "type Sample = Empty | Full(Int)" })
@@ -77,7 +77,7 @@ TEST_CASE("Deriving preserves each class target's generated method shape", "[par
 			INFO(declaration);
 			INFO(target);
 			const bool orders = target == "Orderable";
-			std::string source = std::format("module DeriveTargets\n{} deriving ({});\n", declaration, target);
+			std::string source = std::format("\n{} deriving ({});\n", declaration, target);
 			if (orders)
 			{
 				source += R"(class Orderable<T> { Compare: fn(a: T, b: T) -> Outcome; };
@@ -109,7 +109,7 @@ TEST_CASE("Deriving rejects unsupported targets for each declaration shape", "[p
 	for (const std::string_view target : { "Map", "Bind", "Unwrap", "Bogus", "Numeric" })
 	{
 		INFO(target);
-		const std::string source = std::format("module InvalidRecord\ntype Sample = {{ value: Int }} deriving ({});\n", target);
+		const std::string source = std::format("\ntype Sample = {{ value: Int }} deriving ({});\n", target);
 		const MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> parsed = MarmotTest::ParseSnippet(source);
 		REQUIRE_FALSE(parsed.HasValue());
 		CHECK(parsed.Error().m_message == "Unsupported deriving target for struct.");
@@ -117,7 +117,7 @@ TEST_CASE("Deriving rejects unsupported targets for each declaration shape", "[p
 	for (const std::string_view target : { "Bogus", "Numeric", "map" })
 	{
 		INFO(target);
-		const std::string source = std::format("module InvalidUnion\ntype Sample<T> = Empty | Full(T) deriving ({});\n", target);
+		const std::string source = std::format("\ntype Sample<T> = Empty | Full(T) deriving ({});\n", target);
 		const MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> parsed = MarmotTest::ParseSnippet(source);
 		REQUIRE_FALSE(parsed.HasValue());
 		CHECK(parsed.Error().m_message == "Unsupported deriving target for union.");
@@ -130,7 +130,7 @@ TEST_CASE("Deriving reserves container names before validating their bodies", "[
 	{
 		INFO(target);
 		const std::string declaration = std::format("type PairBox<T> = Empty | Pair(T, T) deriving ({});\n", target);
-		const std::string source = std::format("module Collision\ndef PairBox{} = 0;\n", target) + declaration;
+		const std::string source = std::format("\ndef PairBox{} = 0;\n", target) + declaration;
 		MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> collision = MarmotTest::ParseSnippet(source);
 		REQUIRE_FALSE(collision.HasValue());
 		CHECK(collision.Error().m_stage == CompilerStage::Parser);
@@ -139,7 +139,7 @@ TEST_CASE("Deriving reserves container names before validating their bodies", "[
 		CHECK(collision.Error().m_location->m_line == 3);
 		CHECK(collision.Error().m_location->m_column == 5);
 		CHECK(collision.Error().m_location->m_caret_length == 7u);
-		MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> invalid = MarmotTest::ParseSnippet("module Shape\n" + declaration);
+		MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> invalid = MarmotTest::ParseSnippet("\n" + declaration);
 		REQUIRE_FALSE(invalid.HasValue());
 		CHECK(invalid.Error().m_message == target + " deriving requires variants to contain at most one direct field of the first type parameter.");
 	}
@@ -147,7 +147,7 @@ TEST_CASE("Deriving reserves container names before validating their bodies", "[
 
 TEST_CASE("Deriving checks container type parameters before reserving names", "[parser][deriving]")
 {
-	MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> parsed = MarmotTest::ParseSnippet("module NoParameters\ndef BoxMap = 0;\ntype Box = Empty | Other deriving (Map);\n");
+	MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> parsed = MarmotTest::ParseSnippet("\ndef BoxMap = 0;\ntype Box = Empty | Other deriving (Map);\n");
 	REQUIRE_FALSE(parsed.HasValue());
 	CHECK(parsed.Error().m_message == "Container deriving requires at least one union type parameter.");
 }
@@ -156,7 +156,7 @@ TEST_CASE("Deriving rejects local declarations before unsupported targets", "[pa
 {
 	for (const std::string& declaration : { std::string("type Local<T> = Empty | Full(T) deriving (Bogus);"), std::string("type Local = { value: Int } deriving (Bogus);") })
 	{
-		const std::string source = "module LocalDeriving\ndef f = fn() -> Int => {\n    " + declaration + "\n    0\n};\n";
+		const std::string source = "\ndef f = fn() -> Int => {\n    " + declaration + "\n    0\n};\n";
 		MarmotCompiler::Expected<MarmotTest::ParsedSnippet, CompilerError> parsed = MarmotTest::ParseSnippet(source);
 		REQUIRE_FALSE(parsed.HasValue());
 		CHECK(parsed.Error().m_message == "Deriving declarations are only supported at global scope.");

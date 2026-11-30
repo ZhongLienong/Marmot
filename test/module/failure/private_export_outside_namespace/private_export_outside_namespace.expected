@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/module/failure/private_export_outside_namespace/private_export_outside_namespace.mmt:9
+  |
+9 | def value = hidden();
+  |             ^^^^^^ Symbol 'hidden' is not exported by module 'Math.Internal'.
+  |

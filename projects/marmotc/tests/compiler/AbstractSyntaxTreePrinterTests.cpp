@@ -15,7 +15,7 @@
 
 TEST_CASE("The AST printer writes classes, instances, aliases and comprehensions", "[ast][printer]")
 {
-	MarmotCompiler::Expected<MarmotTest::TypedSnippet, CompilerError> typed = MarmotTest::TypeCheckSnippet(R"(module Shapes
+	MarmotCompiler::Expected<MarmotTest::TypedSnippet, CompilerError> typed = MarmotTest::TypeCheckSnippet(R"(
 alias Meters = Int;
 
 class Describe<T>

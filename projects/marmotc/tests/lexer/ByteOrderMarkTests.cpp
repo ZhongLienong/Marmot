@@ -30,7 +30,7 @@ namespace
 TEST_CASE("A diagnostic from a file with a byte order mark quotes the line without it", "[lexer][source]")
 {
 	const MarmotResult::ExecutableDiagnosticsResult compiled = MarmotTest::CompileSnippet(
-		WithByteOrderMark("module Main\ndef broken = ;\n"));
+		WithByteOrderMark("\ndef broken = ;\n"));
 
 	REQUIRE_FALSE(compiled.HasValue());
 	const std::string rendered = MarmotTest::StripAnsiCodes(compiled.Error().Rendered());
@@ -41,9 +41,9 @@ TEST_CASE("A diagnostic from a file with a byte order mark quotes the line witho
 TEST_CASE("Formatting keeps the byte order mark the file came with", "[formatter][source]")
 {
 	const MarmotTest::TempProject project({ MarmotTest::TempProjectFile(
-		"Main.mmt",
-		WithByteOrderMark("module Main\ndef   main = fn() -> Int => 0;\n")) });
-	const std::filesystem::path path = project.Path("Main.mmt");
+		"Main/Main.mmt",
+		WithByteOrderMark("\ndef   main = fn() -> Int => 0;\n")) });
+	const std::filesystem::path path = project.Path("Main/Main.mmt");
 
 	const MarmotFormatter::RunResult written = MarmotFormatter::FormatPath(path, MarmotFormatter::Options{ true, false });
 	REQUIRE(written.m_files.size() == 1u);

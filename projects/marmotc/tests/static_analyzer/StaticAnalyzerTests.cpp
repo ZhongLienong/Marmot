@@ -23,7 +23,7 @@ namespace
 TEST_CASE("StaticAnalyzer reports unread locals with source context", "[static-analyzer]")
 {
 	const std::string source_code =
-		R"(module AnalyzerUnused
+		R"(
 def Compute = fn() -> Int => {
 	def used = 1;
 	def unused = 2;
@@ -55,7 +55,7 @@ def Compute = fn() -> Int => {
 TEST_CASE("StaticAnalyzer warns when an inner scope shadows an outer binding", "[static-analyzer]")
 {
 	const std::string source_code =
-		R"(module AnalyzerShadowing
+		R"(
 def Compute = fn(value : Int) -> Int => {
 	{
 		def value = 2;
@@ -91,7 +91,7 @@ TEST_CASE("StaticAnalyzer does not warn when a closure is returned", "[static-an
 	// Bindings are immutable and a closure keeps what it captured alive, so a
 	// closure outliving its scope is how currying and counters work, not a mistake.
 	const std::string source_code =
-		R"(module AnalyzerCapture
+		R"(
 def MakeCounter = fn() -> fn() -> Int => {
 	def value = 1;
 	def next = fn() -> Int => value;
@@ -111,7 +111,7 @@ def Add = fn(a: Int) -> fn(Int) -> Int => fn(b: Int) -> Int => a + b;
 
 TEST_CASE("StaticAnalyzer keeps sibling scopes independent and reads enclosing bindings", "[static-analyzer]")
 {
-	const std::string source = R"(module AnalyzerScopeOwnership
+	const std::string source = R"(
 def Compute = fn(value: Int) -> Int => {
 	def first = {
 		def value = 2;
@@ -154,7 +154,7 @@ def Compute = fn(value: Int) -> Int => {
 TEST_CASE("StaticAnalyzer warns on literal integer overflow patterns", "[static-analyzer]")
 {
 	const std::string source_code =
-		R"(module AnalyzerOverflow
+		R"(
 def too_big = 9223372036854775807 + 1;
 def shifted = 1 << 63;
 def main = fn() -> Int => too_big + shifted;
@@ -184,7 +184,7 @@ def main = fn() -> Int => too_big + shifted;
 TEST_CASE("StaticAnalyzer does not warn on non-literal integer arithmetic", "[static-analyzer]")
 {
 	const std::string source_code =
-		R"(module AnalyzerOverflowSafe
+		R"(
 def Compute = fn(x : Int) -> Int => {
 	x + 1
 };

@@ -1,6 +1,0 @@
-Compilation failed :(
-Parser Error at test/match/failure/record_pattern_on_variant.mmt:10
-   |
-10 |     case Shape::Circle { radius = r } => r
-   |                        ^ A variant's fields have no names; match it with Name(...).
-   |

@@ -26,7 +26,7 @@ with their prebuilt native libraries, from GitHub registries.
 
 - recording a downloaded package's registry and release in `marmot.lock`
 - automatic discovery of native build systems without a `[build].command`
-- manifest-driven export enforcement beyond normal module `public export`
+- manifest-driven export enforcement beyond source `export` lists
 - targeted `marmot update <package>` resolution; the current command refreshes the whole graph
 - full garbage collection of every newly orphaned transitive vendored package directory
 
@@ -185,8 +185,8 @@ Notes:
 
 - `main` identifies the package entry module
 - `exports` is retained as manifest metadata
-- actual visibility is still controlled by the module source with
-  `public export` and `private export`
+- visibility is controlled by the module source with
+  `export`
 
 ### `[dependencies]`
 

@@ -1,0 +1,18 @@
+
+// Its own `Wrap`, and its own instance for it.
+
+import { DescribeClass }
+
+export { Wrap, TakesWrap, DescribeClass::Describe }
+
+type Wrap =
+{
+    value: Int
+};
+
+def TakesWrap = fn(wrap: Wrap) -> Int => wrap.value;
+
+instance Describe<Wrap>
+{
+    def describe = fn(value: Wrap) -> Text => "A";
+};

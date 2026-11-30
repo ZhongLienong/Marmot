@@ -1,0 +1,15 @@
+// Test: circular dependency A -> B -> A (should fail)
+
+
+export { FuncA }
+
+import { CircularB }
+use CircularB.
+{
+    FuncB
+}
+
+def FuncA = fn() -> Float =>
+{
+    FuncB() + 1.0
+};

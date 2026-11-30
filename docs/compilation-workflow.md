@@ -54,10 +54,10 @@ Source: `projects/marmotc/src/Compiler/ModuleManager/`
 
 Key rules:
 
-- Every `.mmt` file must contain exactly one explicit `module` declaration.
-- The `module` declaration must be the first top-level statement in the file.
-- `import`, `use`, `public export`, and `private export` can appear later and can be scattered across the file.
-- Module statements are collected before normal parsing, so their relative placement after `module` does not change semantics.
+- A directory's immediate `.mmt` files share one module.
+- Module names follow directory paths under the configured source roots.
+- `import` and `use` affect their own file. `export` publishes names from the whole module.
+- These top-level directives are collected before normal parsing.
 
 Import forms:
 
@@ -65,9 +65,9 @@ Import forms:
 
 Resolution behavior:
 
-- Imports resolve through the build plan's module locations and search paths. A
-  standalone invocation supplies the entry directory and `MARMOT_PATH`.
-- An imported file must declare the requested module name.
+- Imports resolve through the build plan's module roots and search paths. A
+  standalone invocation supplies the entry directory's parent and `MARMOT_PATH`.
+- Every import resolves to a module directory.
 - Duplicate module names are rejected.
 - Circular dependencies are rejected.
 - For a `foreign ... from "name"` declaration, the compiler records the
@@ -76,11 +76,10 @@ Resolution behavior:
 
 The build graph stores:
 
-- the stripped token stream for each module body
-- source lines for diagnostics
+- per-file token streams and source lines for diagnostics
 - module-to-module dependencies
-- collected `use` imports
-- module declarations and export metadata
+- per-file `import` and `use` directives
+- module names and export metadata
 
 ## Phase 3: Syntax Analysis
 

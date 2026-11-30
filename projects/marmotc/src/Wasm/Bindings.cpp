@@ -15,7 +15,7 @@ namespace
 	emscripten::val CompileMarmotCode(const std::string& source)
 	{
 		const CompilationInputs inputs = CompilationInputs().WithSearchPaths({std::filesystem::path("/MarmotPrelude")});
-		MarmotResult::CompiledProgramReportResult compiled = Compiler(std::string(source), std::string("/playground.mmt"), inputs).CompileWithReport();
+		MarmotResult::CompiledProgramReportResult compiled = Compiler(std::string(source), std::string("/Playground/playground.mmt"), inputs).CompileWithReport();
 		emscripten::val result = emscripten::val::object();
 		result.set("version", 1);
 		result.set("success", compiled.HasValue());

@@ -240,7 +240,7 @@ namespace MarmotBuildPlan
 			return MarmotCompiler::Failure(std::format("the plan must be a JSON object, found {}", root.KindName()));
 		}
 
-		FieldResult<void> members = RequireOnlyMembers(root, "plan", { "version", "entry", "search_paths", "module_roots", "module_files", "native_libraries" });
+		FieldResult<void> members = RequireOnlyMembers(root, "plan", { "version", "entry", "search_paths", "module_roots", "native_libraries" });
 		if (!members.HasValue())
 		{
 			return MarmotCompiler::Failure(members.Error());
@@ -269,9 +269,9 @@ namespace MarmotBuildPlan
 
 			plan.m_entry = Resolve(base_directory, entry_text.Value());
 			std::error_code error;
-			if (!std::filesystem::is_regular_file(plan.m_entry.Value(), error))
+			if (!std::filesystem::exists(plan.m_entry.Value(), error))
 			{
-				return MarmotCompiler::Failure(std::format("entry: no such file: {}", plan.m_entry->string()));
+				return MarmotCompiler::Failure(std::format("entry: no such module directory: {}", plan.m_entry->string()));
 			}
 		}
 
@@ -286,11 +286,6 @@ namespace MarmotBuildPlan
 		{
 			return MarmotCompiler::Failure(module_roots.Error());
 		}
-		FieldResult<CompilationInputs::ModuleLocations> module_files = ReadModuleLocations(root.Find("module_files"), "module_files", base_directory, false);
-		if (!module_files.HasValue())
-		{
-			return MarmotCompiler::Failure(module_files.Error());
-		}
 
 		FieldResult<std::unordered_map<std::string, NativeLibraryPolicy>> native_libraries = ReadNativeLibraries(root.Find("native_libraries"));
 		if (!native_libraries.HasValue())
@@ -301,7 +296,6 @@ namespace MarmotBuildPlan
 		plan.m_inputs = CompilationInputs()
 			.WithSearchPaths(search_paths.Value())
 			.WithModuleRoots(std::move(module_roots).Value())
-			.WithModuleFiles(std::move(module_files).Value())
 			.WithNativeLibraryPolicies(std::move(native_libraries.Value()));
 		return plan;
 	}

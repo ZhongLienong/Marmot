@@ -36,7 +36,7 @@ def synthetic(root: Path, count: int) -> list[Path]:
         for index in range(count):
             name = f"M{index:03d}"
             dependency = f"M{index - 1:03d}" if shape == "chain" and index else None
-            text = f"module {name}\npublic export {{ Value }}\n"
+            text = "export { Value }\n"
             if dependency:
                 text += f'import {{ {dependency} }}\n'
             text += "def F0 = fn(value: Int) -> Int => value + 1;\n"
@@ -44,11 +44,14 @@ def synthetic(root: Path, count: int) -> list[Path]:
                 text += f"def F{function} = fn(value: Int) -> Int => F{function - 1}(value) + 1;\n"
             argument = f"{dependency}::Value(value)" if dependency else "value"
             text += f"def Value = fn(value: Int) -> Int => F31({argument});\n"
-            (directory / f"{name}.mmt").write_text(text, encoding="utf-8", newline="\n")
+            module = directory / name
+            module.mkdir()
+            (module / f"{name}.mmt").write_text(text, encoding="utf-8", newline="\n")
         imports = list(range(count)) if shape == "wide" else [count - 1]
-        text = 'module Main\nimport { ' + ", ".join(f"M{i:03d}" for i in imports) + " }\n"
+        text = 'import { ' + ", ".join(f"M{i:03d}" for i in imports) + " }\n"
         text += "def result = " + " + ".join(f"M{i:03d}::Value(0)" for i in imports) + ";\n"
-        entry = directory / "Main.mmt"
+        entry = directory / "Main" / "Main.mmt"
+        entry.parent.mkdir()
         entry.write_text(text, encoding="utf-8", newline="\n")
         entries.append(entry)
     return entries
@@ -63,7 +66,7 @@ def sample(exe: Path, source: Path, artifact: Path, jobs: int | None, baseline: 
     started = time.perf_counter()
     environment = checkout_environment()
     environment["MARMOT_PATH"] = os.pathsep.join((
-        str(source.parent), environment["MARMOT_PATH"], str(ROOT / "benchmarks/support"),
+        str(source.parent.parent), environment["MARMOT_PATH"], str(ROOT / "benchmarks/support"),
     ))
     completed = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True,
                                text=True, encoding="utf-8", errors="replace", timeout=600)
@@ -96,7 +99,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     exe = args.exe.resolve() if args.exe else BuildTree.from_args(args).require_compiler()
     baseline = args.compare.resolve() if args.compare else None
-    sources = [path.resolve() for path in args.files] or [ROOT / "benchmarks/all.mmt", ROOT / "benchmarks/perf_sort_100k.mmt"]
+    sources = [path.resolve() for path in args.files] or [ROOT / "benchmarks/all/all.mmt", ROOT / "benchmarks/perf_sort_100k/perf_sort_100k.mmt"]
     report = []
     with tempfile.TemporaryDirectory(prefix="marmot-compiler-bench-") as raw:
         directory = Path(raw)

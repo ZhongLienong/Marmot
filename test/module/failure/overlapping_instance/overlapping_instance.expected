@@ -1,0 +1,6 @@
+Compilation failed :(
+Module Error at test/module/failure/overlapping_instance/overlapping_instance.mmt:5
+  |
+5 | import { DescribeClass, DescribeIntOne, DescribeIntTwo }
+  |                                         ^^^^^^^^^^^^^^ Typeclass 'Describe' has two instances for 'Int': one in module 'DescribeIntOne', one in module 'DescribeIntTwo'. An instance belongs in the module that declares the class or the module that declares the type.
+  |

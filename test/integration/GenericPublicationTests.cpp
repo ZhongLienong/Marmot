@@ -15,25 +15,25 @@ TEST_CASE("Sibling modules specialize shared generic bodies with nested lambdas"
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Shared.mmt", R"(module Shared
-public export { Make }
+		MarmotTest::TempProjectFile("Shared/Shared.mmt", R"(
+export { Make }
 def Make = fn<T>(value: T) -> T => {
 	def Wrap = fn<U>(item: U) -> (U, T) => (item, value);
 	def (tag, result) = Wrap(0);
 	if tag == 0 then result else value
 };
 )"),
-		MarmotTest::TempProjectFile("Left.mmt", R"(module Left
+		MarmotTest::TempProjectFile("Left/Left.mmt", R"(
 import { Shared }
-public export { Value }
+export { Value }
 def Value = fn() -> Int => Shared::Make(17);
 )"),
-		MarmotTest::TempProjectFile("Right.mmt", R"(module Right
+		MarmotTest::TempProjectFile("Right/Right.mmt", R"(
 import { Shared }
-public export { Value }
+export { Value }
 def Value = fn() -> Text => Shared::Make("shared");
 )"),
-		MarmotTest::TempProjectFile("Main.mmt", R"(module Main
+		MarmotTest::TempProjectFile("Main/Main.mmt", R"(
 import { Left, Right }
 foreign "MARMOT_FFI_Print" Print: fn(Text) -> Unit from "marmotstdlib";
 Print((Left::Value() as Text) ++ ":" ++ Right::Value() ++ "\n");
@@ -45,7 +45,7 @@ Print((Left::Value() as Text) ++ ":" ++ Right::Value() ++ "\n");
 	for (size_t jobs : { 1u, 2u, 4u, 4u })
 	{
 		CAPTURE(jobs);
-		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs).WithEmitMarmotIR(true).WithEmitAst(true));
+		MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(project.Path("Main/Main.mmt"), CompilationInputs().WithSearchPaths({ project.Root() }).WithJobs(jobs).WithEmitMarmotIR(true).WithEmitAst(true));
 		if (!compiled.HasValue())
 		{
 			FAIL(compiled.Error().Rendered());

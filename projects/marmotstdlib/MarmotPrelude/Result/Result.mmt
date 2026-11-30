@@ -1,0 +1,68 @@
+import { Panic }
+export { Result, ResultMap, ResultBind, ResultMapError, ResultIsOk, ResultIsError, ResultUnwrap, ResultUnwrapOrElse, ResultUnwrapOrPanic }
+
+type Result<T, E> = Ok(T) | Err(E);
+
+// Transforms the Ok value and preserves an Err as-is.
+def ResultMap = fn<A, B, E>(result: Result<A, E>, f: fn(A) -> B) -> Result<B, E> =>
+{
+    match result with
+        case Result::Ok(value) => Result::Ok(f(value))
+        case Result::Err(err) => Result::Err(err)
+};
+
+// Runs a Result-returning function for Ok and preserves an Err as-is.
+def ResultBind = fn<A, B, E>(result: Result<A, E>, f: fn(A) -> Result<B, E>) -> Result<B, E> =>
+{
+    match result with
+            case Result::Ok(value) => f(value)
+            case Result::Err(err) => Result::Err(err)
+};
+
+// Transforms the Err value and preserves an Ok as-is.
+def ResultMapError = fn<T, E, F>(result: Result<T, E>, f: fn(E) -> F) -> Result<T, F> =>
+{
+    match result with
+                case Result::Ok(value) => Result::Ok(value)
+                case Result::Err(err) => Result::Err(f(err))
+};
+
+// Tests whether the result is Ok.
+def ResultIsOk = fn<T, E>(result: Result<T, E>) -> Bool =>
+{
+    match result with
+                    case Result::Ok(_) => true
+                    case Result::Err(_) => false
+};
+
+// Tests whether the result is Err.
+def ResultIsError = fn<T, E>(result: Result<T, E>) -> Bool =>
+{
+    match result with
+                        case Result::Ok(_) => false
+                        case Result::Err(_) => true
+};
+
+// Returns the Ok value or the supplied default for Err.
+def ResultUnwrap = fn<T, E>(result: Result<T, E>, default_value: T) -> T =>
+{
+    match result with
+                            case Result::Ok(value) => value
+                            case Result::Err(_) => default_value
+};
+
+// Returns the Ok value or computes a fallback from the Err value.
+def ResultUnwrapOrElse = fn<T, E>(result: Result<T, E>, f: fn(E) -> T) -> T =>
+{
+    match result with
+                                case Result::Ok(value) => value
+                                case Result::Err(err) => f(err)
+};
+
+// Returns the Ok value or panics with the supplied message for Err.
+def ResultUnwrapOrPanic = fn<T, E>(result: Result<T, E>, message: Text) -> T =>
+{
+    match result with
+                                    case Result::Ok(value) => value
+                                    case Result::Err(_) => Panic::Panic(message)
+};

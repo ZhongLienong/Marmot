@@ -1,6 +1,0 @@
-Compilation failed :(
-Parser Error at test/typeclass/failure/empty_class_parameters.mmt:3
-  |
-3 | class Marker<> {};
-  |              ^ Expected at least one generic parameter between '<' and '>'.
-  |

@@ -713,8 +713,8 @@ MarmotResult::TypeResult Parser::ParseType(bool is_foreign)
 
 									if (use_import_resolution.m_status == UseImportResolutionStatus::Resolved)
 									{
-										std::unordered_map<std::string, TypeEnvironment>::const_iterator module_it = m_context.m_imports.TypesByModule().find(use_import_resolution.m_module_name);
-										if (module_it != m_context.m_imports.TypesByModule().cend())
+										std::unordered_map<std::string, TypeEnvironment>::const_iterator module_it = m_context.m_imports->TypesByModule().find(use_import_resolution.m_module_name);
+										if (module_it != m_context.m_imports->TypesByModule().cend())
 										{
 											TypeEnvironment::const_iterator type_it = module_it->second.find(type_name.m_lexeme);
 											if (type_it != module_it->second.cend())
@@ -746,8 +746,8 @@ MarmotResult::TypeResult Parser::ParseType(bool is_foreign)
 										if (!qualifier.empty())
 										{
 											std::string symbol_name = ExtractSymbolName(type_name.m_lexeme);
-											std::unordered_map<std::string, TypeEnvironment>::const_iterator module_it = m_context.m_imports.TypesByModule().find(qualifier);
-											if (module_it != m_context.m_imports.TypesByModule().cend())
+											std::unordered_map<std::string, TypeEnvironment>::const_iterator module_it = m_context.m_imports->TypesByModule().find(qualifier);
+											if (module_it != m_context.m_imports->TypesByModule().cend())
 											{
 												TypeEnvironment::const_iterator type_it = module_it->second.find(symbol_name);
 												if (type_it != module_it->second.cend())
@@ -756,7 +756,7 @@ MarmotResult::TypeResult Parser::ParseType(bool is_foreign)
 												}
 												else
 												{
-													if (m_context.m_imports.ContainsModule(qualifier))
+													if (m_context.m_imports->ContainsModule(qualifier))
 													{
 														return MarmotCompiler::Failure(GenerateParserError("Type '" + symbol_name + "' is not exported by module '" + qualifier + "'.", type_name));
 													}

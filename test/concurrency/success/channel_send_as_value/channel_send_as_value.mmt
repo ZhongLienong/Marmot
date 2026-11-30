@@ -1,0 +1,12 @@
+
+import { Concurrency, IO, Option }
+
+def Forward = fn(send: fn(Channel<Int>, Int) -> Bool, channel: Channel<Int>) -> Bool => send(channel, 42);
+
+def channel: Channel<Int> = Concurrency::MakeChannel(1);
+
+def sent = Forward(Concurrency::Send, channel);
+
+def value = Option::OptionUnwrapOrPanic(Concurrency::Receive(channel), "Missing message");
+Concurrency::Close(channel);
+IO::PrintLine("sent=" ++ (sent as Text) ++ ", payload=" ++ (value as Text));

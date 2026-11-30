@@ -114,14 +114,14 @@ namespace
 		}
 
 		BuildGraph build_graph = std::move(build_graph_result.Value());
-		std::unordered_map<std::string, BuildGraph::BuildNode>::iterator node_it = build_graph.m_nodes.find(source.FileName());
+		std::unordered_map<std::string, BuildGraph::BuildNode>::iterator node_it = build_graph.m_nodes.find(build_graph.m_entry);
 		if (node_it == build_graph.m_nodes.end())
 		{
 			return MarmotCompiler::Failure(CompilerError::Simple(CompilerStage::Module, "Failed to locate the prepared parser module."));
 		}
 
 		MarmotCompiler::Optional<ModuleDeclaration> module_declaration = MarmotCompiler::None;
-		std::unordered_map<std::string, ModuleDeclaration>::const_iterator module_it = build_graph.m_module_declarations.find(source.FileName());
+		std::unordered_map<std::string, ModuleDeclaration>::const_iterator module_it = build_graph.m_module_declarations.find(build_graph.m_entry);
 		if (module_it != build_graph.m_module_declarations.end())
 		{
 			module_declaration = module_it->second;
@@ -130,9 +130,9 @@ namespace
 		return std::make_unique<PreparedParser>
 		(
 			std::move(source),
-			std::move(node_it->second.m_tokens),
+			std::move(node_it->second.m_sources.front().m_tokens),
 			std::move(module_declaration),
-			std::move(node_it->second.m_use_imports)
+			std::move(node_it->second.m_sources.front().m_use_imports)
 		);
 	}
 
@@ -149,13 +149,13 @@ TEST_CASE("Parser applies conventional precedence and explicit grouping", "[pars
 {
 	// Operators at the same level associate left; parentheses override precedence.
 	const std::string source_code =
-		R"(module ParserPrecedence
+		R"(
 def chain = 1 + 2 - 3;
 def grouped = 1 + (2 * 3);
 def tuple_value = (1 + 2, 3);
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserPrecedence.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserPrecedence/ParserPrecedence.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -195,8 +195,8 @@ def tuple_value = (1 + 2, 3);
 	REQUIRE(RequireLiteral(tuple_first_element.m_right, MarmotExpression::LiteralKind::Integer).m_token.m_lexeme == "2");
 	REQUIRE(RequireLiteral(tuple_expr.m_elements[1u], MarmotExpression::LiteralKind::Integer).m_token.m_lexeme == "3");
 
-	const std::string mixed_source = "module ParserMixed\ndef mixed = 1 + 2 * 3;\n";
-	MarmotResult::Result<MarmotTest::ParsedSnippet> mixed_result = MarmotTest::ParseSnippet(mixed_source, "ParserMixed.mmt");
+	const std::string mixed_source = "\ndef mixed = 1 + 2 * 3;\n";
+	MarmotResult::Result<MarmotTest::ParsedSnippet> mixed_result = MarmotTest::ParseSnippet(mixed_source, "ParserMixed/ParserMixed.mmt");
 	REQUIRE(mixed_result.HasValue());
 	const MarmotStatement::VariableDefinition& mixed_definition = RequireVariableDefinition(mixed_result->m_program, 0u, "mixed");
 	const MarmotExpression::Binary& addition = RequireExpression<MarmotExpression::Binary>(mixed_definition.m_value);
@@ -207,7 +207,7 @@ def tuple_value = (1 + 2, 3);
 TEST_CASE("Parser accepts nested generic closers in type contexts without affecting shift expressions", "[parser]")
 {
 	const std::string source_code =
-		R"(module ParserNestedGenericClosers
+		R"(
 class Show<T> {
     show: fn(value: T) -> Text;
 };
@@ -225,7 +225,7 @@ def boxed : Box<Array<Array<Text>>> = Box(nested);
 def shift = fn(value: Int, data: Array<Array<Text>>) -> Int where Show<Array<Array<Text>>> => value >> 1;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserNestedGenericClosers.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserNestedGenericClosers/ParserNestedGenericClosers.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -247,13 +247,13 @@ def shift = fn(value: Int, data: Array<Array<Text>>) -> Int where Show<Array<Arr
 
 TEST_CASE("Parser folds casts, pipelines and postfixes in source order", "[parser][fold]")
 {
-	const std::string source = R"(module ParserFolds
+	const std::string source = R"(
 def Wrap = fn(value, extra) => value;
 def Steps = fn(value) => value |> Wrap(2) |> Wrap(3);
 def Access = fn(value) => value(1).items[0](2).field;
 def converted = 7 as Float as Int as Text;
 )";
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet(source, "ParserFolds.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet(source, "ParserFolds/ParserFolds.mmt");
 	if (!parsed.HasValue())
 	{
 		FAIL(parsed.Error().Rendered());
@@ -290,8 +290,8 @@ TEST_CASE("Parser reports a failed cast suffix at its missing type", "[parser][f
 	for (const std::string suffix : { " as ;", " as Float as ;" })
 	{
 		const std::string line = "def value = 1" + suffix;
-		const std::string source = "module BadFold\n" + line + "\n";
-		MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet(source, "BadFold.mmt");
+		const std::string source = "\n" + line + "\n";
+		MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet(source, "BadFold/BadFold.mmt");
 		REQUIRE_FALSE(parsed.HasValue());
 		CHECK(parsed.Error().m_stage == CompilerStage::Parser);
 		CHECK(parsed.Error().m_message == "Expected type token.");
@@ -304,7 +304,7 @@ TEST_CASE("Parser reports a failed cast suffix at its missing type", "[parser][f
 TEST_CASE("Parser folds long postfix chains without recursive parser calls", "[parser][fold][long]")
 {
 	constexpr size_t suffix_count = 4096u;
-	std::string source = "module LongPostfix\ndef Access = fn(value) => value";
+	std::string source = "\ndef Access = fn(value) => value";
 	for (size_t index = 0u; index < suffix_count; index += 1u)
 	{
 		source.append(".field");
@@ -335,7 +335,7 @@ TEST_CASE("Parser folds long postfix chains without recursive parser calls", "[p
 TEST_CASE("Parser accepts associated type arguments with nested generic closers", "[parser]")
 {
 	const std::string source_code =
-		R"(module ParserNestedAssociatedTypes
+		R"(
 class Iterable<Iter> {
     type Item;
     next: fn(iter: Iter) -> Iterable::Item<Iter>;
@@ -344,7 +344,7 @@ class Iterable<Iter> {
 def NextValue = fn(iter: Array<Array<Int>>) -> Iterable::Item<Array<Array<Int>>> where Iterable<Array<Array<Int>>> => iter;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserNestedAssociatedTypes.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserNestedAssociatedTypes/ParserNestedAssociatedTypes.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -358,26 +358,26 @@ TEST_CASE("Parser exposes module exports and use imports extracted from the modu
 	const MarmotTest::TempProject project
 	({
 		MarmotTest::TempProjectFile(
-			"Helper.mmt",
-			R"(module Helper
-public export { increment, decrement }
+			"Helper/Helper.mmt",
+			R"(
+export { increment, decrement }
 def increment = 1;
 def decrement = 0;
 )"),
 		MarmotTest::TempProjectFile(
-			"Main.mmt",
-			R"(module Main
-public export { local_value }
+			"Main/Main.mmt",
+			R"(
+export { local_value }
 import { Helper }
 use Helper.{increment, decrement}
 def local_value = 1;
 )")
 	});
 
-	const std::filesystem::path main_path = project.Path("Main.mmt");
+	const std::filesystem::path main_path = project.Path("Main/Main.mmt");
 	const std::string main_source_code =
-		R"(module Main
-public export { local_value }
+		R"(
+export { local_value }
 import { Helper }
 use Helper.{increment, decrement}
 def local_value = 1;
@@ -393,7 +393,6 @@ def local_value = 1;
 	const ModuleDeclaration& module_declaration = parse_result->m_module_declaration.Value();
 	REQUIRE(module_declaration.ModuleName() == "Main");
 	REQUIRE(module_declaration.HasExport("local_value"));
-	REQUIRE(module_declaration.GetExportVisibility("local_value") == VisibilityLevel::Public);
 
 	REQUIRE(parse_result->m_use_imports.size() == 2u);
 	REQUIRE(parse_result->m_use_imports[0u].m_module_name == "Helper");
@@ -409,11 +408,11 @@ def local_value = 1;
 TEST_CASE("Parser errors preserve parser stage and exact source metadata", "[parser][diagnostic]")
 {
 	const std::string source_code =
-		R"(module ParserFailure
+		R"(
 def value = ;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserFailure.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserFailure/ParserFailure.mmt");
 	REQUIRE_FALSE(parse_result.HasValue());
 
 	const CompilerError& error = parse_result.Error();
@@ -427,7 +426,7 @@ def value = ;
 		});
 
 	REQUIRE(error.m_location.HasValue());
-	CHECK(error.m_location->m_file_name == "ParserFailure.mmt");
+	CHECK(error.m_location->m_file_name == "ParserFailure/ParserFailure.mmt");
 	CHECK(error.m_location->m_line == 2);
 	CHECK(error.m_location->m_column == 12);
 	CHECK(error.m_location->m_caret_length == 1u);
@@ -439,11 +438,11 @@ TEST_CASE("Parser reports array comprehension near-miss syntax before name resol
 	SECTION("missing for")
 	{
 		const std::string source_code =
-			R"(module SyntaxMissingFor
+			R"(
 def value = [i i in 0..1..10];
 )";
 
-		MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "SyntaxMissingFor.mmt");
+		MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "SyntaxMissingFor/SyntaxMissingFor.mmt");
 		REQUIRE_FALSE(parse_result.HasValue());
 		const CompilerError& error = parse_result.Error();
 		RequireErrorMatches(
@@ -465,11 +464,11 @@ def value = [i i in 0..1..10];
 	SECTION("missing in")
 	{
 		const std::string source_code =
-			R"(module SyntaxMissingIn
+			R"(
 def value = [i for i 0..1..10];
 )";
 
-		MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "SyntaxMissingIn.mmt");
+		MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "SyntaxMissingIn/SyntaxMissingIn.mmt");
 		REQUIRE_FALSE(parse_result.HasValue());
 		const CompilerError& error = parse_result.Error();
 		RequireErrorMatches(
@@ -492,11 +491,11 @@ def value = [i for i 0..1..10];
 TEST_CASE("Parser keeps arrays whose first element is a for-expression out of the comprehension path", "[parser]")
 {
 	const std::string source_code =
-		R"(module ArrayForLiteral
+		R"(
 def value = [for i in 0..1..10 i];
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ArrayForLiteral.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ArrayForLiteral/ArrayForLiteral.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -533,7 +532,7 @@ TEST_CASE("Parser synchronizes consume failures to every top-level declaration s
 		{
 			const std::string source_code = std::format
 			(
-				R"(module ParserRecovery
+				R"(
 def value = 1 {})",
 				sync_case.m_next_declaration
 			);
@@ -556,14 +555,14 @@ def value = 1 {})",
 TEST_CASE("Parser recovers limited helper failures at the top-level parse boundary", "[parser][recovery]")
 {
 	const std::string source_code =
-		R"(module ParserRecoveryLimited
+		R"(
 def broken = fn(value next) -> Int => value;
 class Next<T> {
 	project: fn(value: T) -> T;
 };
 )";
 
-	MarmotResult::Result<std::unique_ptr<PreparedParser>> prepared_result = PrepareParser(source_code, "ParserRecoveryLimited.mmt");
+	MarmotResult::Result<std::unique_ptr<PreparedParser>> prepared_result = PrepareParser(source_code, "ParserRecoveryLimited/ParserRecoveryLimited.mmt");
 	if (!prepared_result.HasValue())
 	{
 		FAIL(std::string(prepared_result.Error().Rendered()));
@@ -603,8 +602,8 @@ instance Project<Int> { def project = fn<U>(value: U) -> U => { value + }; };)" 
 	{
 		SECTION(std::string(recovery_case.m_name))
 		{
-			const std::string source = std::format("module LifetimeRecovery\n{}\ndef recovered = 1;\n", recovery_case.m_broken_declaration);
-			MarmotResult::Result<std::unique_ptr<PreparedParser>> prepared = PrepareParser(source, "LifetimeRecovery.mmt");
+			const std::string source = std::format("\n{}\ndef recovered = 1;\n", recovery_case.m_broken_declaration);
+			MarmotResult::Result<std::unique_ptr<PreparedParser>> prepared = PrepareParser(source, "LifetimeRecovery/LifetimeRecovery.mmt");
 			REQUIRE(prepared.HasValue());
 			Parser& parser = prepared.Value()->m_parser;
 			REQUIRE_FALSE(parser.Parse().HasValue());
@@ -621,28 +620,27 @@ instance Project<Int> { def project = fn<U>(value: U) -> U => { value + }; };)" 
 	}
 }
 
-TEST_CASE("Parser rejects qualified access to private exports outside the current namespace", "[parser][module]")
+TEST_CASE("Parser rejects qualified access to unexported names", "[parser][module]")
 {
 	const MarmotTest::TempProject project
 	({
 		MarmotTest::TempProjectFile(
-			"Secrets.mmt",
-			R"(module Secrets
-private export { hidden }
+			"Secrets/Secrets.mmt",
+			R"(
 def hidden = 7;
 )"),
 		MarmotTest::TempProjectFile(
-			"Main.mmt",
-			R"(module Main
+			"Main/Main.mmt",
+			R"(
 import { Secrets }
 def value = Secrets::hidden;
 def main = fn() -> Int => value;
 )")
 	});
 
-	const std::filesystem::path main_path = project.Path("Main.mmt");
+	const std::filesystem::path main_path = project.Path("Main/Main.mmt");
 	const std::string main_source_code =
-		R"(module Main
+		R"(
 import { Secrets }
 def value = Secrets::hidden;
 def main = fn() -> Int => value;
@@ -652,8 +650,7 @@ def main = fn() -> Int => value;
 	REQUIRE_FALSE(compile_result.HasValue());
 
 	const CompilerError& error = compile_result.Error().First();
-	CHECK(error.m_message.find("private to module 'Secrets'") != std::string::npos);
-	CHECK(error.m_message.find("current namespace 'Main'") != std::string::npos);
+	CHECK(error.m_message.find("is not exported by module 'Secrets'") != std::string::npos);
 }
 
 TEST_CASE("Parser resolves dotted use imports against the full module name", "[parser][module]")
@@ -662,16 +659,16 @@ TEST_CASE("Parser resolves dotted use imports against the full module name", "[p
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Math/Vector.mmt",
-			R"(module Math.Vector
-public export { add }
+			"Math/Vector/Vector.mmt",
+			R"(
+export { add }
 def add = fn() -> Int => 41;
 )"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			R"(module Main
+			"Main/Main.mmt",
+			R"(
 import { Math.Vector }
 use Math.Vector.{add}
 def main = fn() -> Int => add();
@@ -679,9 +676,9 @@ def main = fn() -> Int => add();
 		)
 	});
 
-	const std::filesystem::path main_path = project.Path("Main.mmt");
+	const std::filesystem::path main_path = project.Path("Main/Main.mmt");
 	const std::string main_source_code =
-		R"(module Main
+		R"(
 import { Math.Vector }
 use Math.Vector.{add}
 def main = fn() -> Int => add();
@@ -697,24 +694,24 @@ TEST_CASE("Parser rejects ambiguous use imports from different modules", "[parse
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Left.mmt",
-			R"(module Left
-public export { value }
+			"Left/Left.mmt",
+			R"(
+export { value }
 def value = fn() -> Int => 1;
 )"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Right.mmt",
-			R"(module Right
-public export { value }
+			"Right/Right.mmt",
+			R"(
+export { value }
 def value = fn() -> Int => 2;
 )"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			R"(module Main
+			"Main/Main.mmt",
+			R"(
 import { Left, Right }
 use Left.{value}
 use Right.{value}
@@ -723,9 +720,9 @@ def main = fn() -> Int => value();
 		)
 	});
 
-	const std::filesystem::path main_path = project.Path("Main.mmt");
+	const std::filesystem::path main_path = project.Path("Main/Main.mmt");
 	const std::string main_source_code =
-		R"(module Main
+		R"(
 import { Left, Right }
 use Left.{value}
 use Right.{value}
@@ -746,16 +743,16 @@ TEST_CASE("Parser treats duplicate same-module use imports as idempotent", "[par
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Helper.mmt",
-			R"(module Helper
-public export { value }
+			"Helper/Helper.mmt",
+			R"(
+export { value }
 def value = fn() -> Int => 7;
 )"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			R"(module Main
+			"Main/Main.mmt",
+			R"(
 import { Helper }
 use Helper.{value}
 use Helper.{value}
@@ -764,9 +761,9 @@ def main = fn() -> Int => value();
 		)
 	});
 
-	const std::filesystem::path main_path = project.Path("Main.mmt");
+	const std::filesystem::path main_path = project.Path("Main/Main.mmt");
 	const std::string main_source_code =
-		R"(module Main
+		R"(
 import { Helper }
 use Helper.{value}
 use Helper.{value}
@@ -777,26 +774,26 @@ def main = fn() -> Int => value();
 	REQUIRE(compile_result.HasValue());
 }
 
-TEST_CASE("Compiler uses the declared entry module name for linked executable metadata", "[parser][module]")
+TEST_CASE("Compiler uses the entry directory name for linked executable metadata", "[parser][module]")
 {
 	const std::string source_code =
-		R"(module App.Main
+		R"(
 def main = fn() -> Int => 0;
 )";
 
-	MarmotResult::ExecutableDiagnosticsResult compile_result = MarmotTest::CompileSnippet(source_code, "EntryPoint.mmt");
+	MarmotResult::ExecutableDiagnosticsResult compile_result = MarmotTest::CompileSnippet(source_code, "EntryPoint/EntryPoint.mmt");
 	REQUIRE(compile_result.HasValue());
 
 	const MarmotExecutable& executable = compile_result.Value();
 	CHECK(std::filesystem::path(executable.GetFileName()).filename() == "EntryPoint.mmt");
 	REQUIRE_FALSE(executable.m_procedure_names.empty());
-	CHECK(std::string(executable.m_procedure_names[0u].c_str()) == std::format("{}@{}", MmcWire::MODULE_BOOTSTRAP_PREFIX, "App.Main"));
+	CHECK(std::string(executable.m_procedure_names[0u].c_str()) == std::format("{}@{}", MmcWire::MODULE_BOOTSTRAP_PREFIX, "EntryPoint"));
 }
 
 TEST_CASE("Parser builds constructor and wildcard match patterns without brittle tree snapshots", "[parser]")
 {
 	const std::string source_code =
-		R"(module ParserMatch
+		R"(
 type Option = None | Some(Int);
 def result = match Option::Some(7) with
 	case Option::Some(_) => 1
@@ -804,7 +801,7 @@ def result = match Option::Some(7) with
 ;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserMatch.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserMatch/ParserMatch.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -835,10 +832,10 @@ TEST_CASE("Parser requires parentheses on empty union variant patterns", "[parse
 	{
 		CAPTURE(pattern);
 		const std::string source =
-			"module EmptyConstructorPattern\n"
+			"\n"
 			"type Choice = Empty | Full(Choice);\n"
 			"def result = match Choice::Empty() with case " + pattern + " => 0;\n";
-		MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet(source, "EmptyConstructorPattern.mmt");
+		MarmotResult::Result<MarmotTest::ParsedSnippet> parsed = MarmotTest::ParseSnippet(source, "EmptyConstructorPattern/EmptyConstructorPattern.mmt");
 		REQUIRE_FALSE(parsed.HasValue());
 		CHECK(parsed.Error().m_stage == CompilerStage::Parser);
 		CHECK(parsed.Error().m_message == "Constructor patterns require parentheses; use Name() for a constructor with no fields.");
@@ -852,7 +849,7 @@ TEST_CASE("Parser tells a record update apart from a block", "[parser]")
 	// block: simulating the probe over the whole .mmt corpus misclassifies 0 braces with
 	// that counter and 51 without it. These cases pin that behaviour.
 	const std::string source_code =
-		R"(module ParserRecordUpdate
+		R"(
 type Option = Some(Int) | None;
 type Point =
 {
@@ -868,7 +865,7 @@ def nested_source = { { p with x = 1 } with y = 2 };
 def projected = { p with x = 9 }.x;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserRecordUpdate.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserRecordUpdate/ParserRecordUpdate.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -912,7 +909,7 @@ TEST_CASE("Parser keeps a record update in function body position out of the blo
 	// for. A record update there also continues through the postfix chain; a block
 	// deliberately does not, so that `fn() => {}()` still parses its call separately.
 	const std::string source_code =
-		R"(module ParserRecordUpdateBody
+		R"(
 type Config =
 {
 	host : Text,
@@ -923,7 +920,7 @@ def PortOf = fn(c : Config) -> Int => { c with port = 1 }.port;
 def BlockBodied = fn() -> Int => { def local = 2; local };
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserRecordUpdateBody.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParserRecordUpdateBody/ParserRecordUpdateBody.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -953,11 +950,11 @@ TEST_CASE("Parser lowers a type record onto a Struct node", "[parser]")
 	// used to be pinned by parsing an equivalent `struct` beside it and comparing the
 	// two; `struct` is gone, so the expected shape is written out instead.
 	const std::string source_code =
-		R"(module TypeRecordLowering
+		R"(
 type FromType = { x: Int, y: Text };
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "TypeRecordLowering.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "TypeRecordLowering/TypeRecordLowering.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -990,11 +987,11 @@ TEST_CASE("Parser lowers a type sum onto a Union node", "[parser]")
 	// Union statement and UnionType. Pinned against the expected shape now that the
 	// `union` spelling it used to be compared against is gone.
 	const std::string source_code =
-		R"(module TypeSumLowering
+		R"(
 type FromType<T> = Empty | Full(T);
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "TypeSumLowering.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "TypeSumLowering/TypeSumLowering.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1047,12 +1044,12 @@ type FromType<T> = Empty | Full(T);
 TEST_CASE("Parser lowers a bare type name onto a nominal newtype", "[parser]")
 {
 	const std::string source_code =
-		R"(module NewtypeLowering
+		R"(
 type Meters = Int;
 alias Feet = Int;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "NewtypeLowering.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "NewtypeLowering/NewtypeLowering.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1080,11 +1077,11 @@ alias Feet = Int;
 TEST_CASE("Parser still reads a leading-bar single-variant sum as a union", "[parser]")
 {
 	const std::string source_code =
-		R"(module LeadingBarSum
+		R"(
 type Solo = | Only(Int);
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "LeadingBarSum.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "LeadingBarSum/LeadingBarSum.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1102,7 +1099,7 @@ TEST_CASE("A type binding inside a class body is still an associated type", "[pa
 	// readings are kept apart by parse position, not by syntax, so this pins the
 	// boundary rather than trusting it.
 	const std::string source_code =
-		R"(module AssociatedTypeBoundary
+		R"(
 class Container<T> {
 	type Item;
 	First: fn(value: T) -> Item;
@@ -1110,7 +1107,7 @@ class Container<T> {
 type Meters = Int;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "AssociatedTypeBoundary.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "AssociatedTypeBoundary/AssociatedTypeBoundary.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1134,7 +1131,7 @@ TEST_CASE("A type binding inside an instance body is still an associated type bi
 	// declaration than the class-body form above, since the class body only
 	// declares the associated type name without a representation.
 	const std::string source_code =
-		R"(module InstanceAssociatedTypeBoundary
+		R"(
 class Container<T> {
 	type Item;
 	First: fn(value: T) -> Item;
@@ -1147,7 +1144,7 @@ instance Container<Int> {
 type Meters = Int;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "InstanceAssociatedTypeBoundary.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "InstanceAssociatedTypeBoundary/InstanceAssociatedTypeBoundary.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1175,7 +1172,7 @@ TEST_CASE("Parser records the parameters a parameterised alias binds", "[parser]
 	// The expansion's own m_generic_params are cleared by substitution, so the
 	// parameters have to survive on the alias itself for the use site to find.
 	const std::string source_code =
-		R"(module ParameterisedAlias
+		R"(
 type Pair<A, B> =
 {
 	first: A,
@@ -1185,7 +1182,7 @@ alias IntKeyed<V> = Pair<Int, V>;
 def keyed : IntKeyed<Text> = Pair(1, "one");
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParameterisedAlias.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ParameterisedAlias/ParameterisedAlias.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1220,7 +1217,7 @@ TEST_CASE("Parser applies a parameterised alias positionally, not by the expansi
 	// Swapped<A, B> must reach Pair<B, A>. Reusing Pair's names would make this
 	// pass for the wrong reason, so the alias deliberately reverses them.
 	const std::string source_code =
-		R"(module SwappedAlias
+		R"(
 type Pair<A, B> =
 {
 	first: A,
@@ -1230,7 +1227,7 @@ alias Swapped<A, B> = Pair<B, A>;
 def swapped : Swapped<Int, Text> = Pair("one", 2);
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "SwappedAlias.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "SwappedAlias/SwappedAlias.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1256,7 +1253,7 @@ TEST_CASE("Parser rejects a 'where' constraint on an alias", "[parser][diagnosti
 	// An alias is transparent, so a constraint written on it has nothing left to
 	// attach to by the time the expansion is checked.
 	const std::string source_code =
-		R"(module ConstrainedAlias
+		R"(
 type Box<T> =
 {
 	item: T
@@ -1264,7 +1261,7 @@ type Box<T> =
 alias BoxAlias<T> where Show<T> = Box<T>;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ConstrainedAlias.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ConstrainedAlias/ConstrainedAlias.mmt");
 	REQUIRE_FALSE(parse_result.HasValue());
 
 	RequireErrorMatches(
@@ -1282,7 +1279,7 @@ TEST_CASE("Parser accepts an alias of an instantiated generic type", "[parser]")
 	// The restriction is on alias parameters, not on aliasing a parameterised
 	// type that has already been given its arguments.
 	const std::string source_code =
-		R"(module InstantiatedAlias
+		R"(
 type Box<T> =
 {
 	item: T
@@ -1291,7 +1288,7 @@ alias IntBox = Box<Int>;
 def boxed : IntBox = Box(1);
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "InstantiatedAlias.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "InstantiatedAlias/InstantiatedAlias.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1311,13 +1308,13 @@ def boxed : IntBox = Box(1);
 TEST_CASE("Parser accepts only '->' in return position", "[parser]")
 {
 	const std::string source_code =
-		R"(module ReturnSeparator
+		R"(
 def Named = fn(x: Int) -> Int => x;
 def lambda = fn(x: Int) -> Int => x;
 def inferred = fn(x) => x;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ReturnSeparator.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ReturnSeparator/ReturnSeparator.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1346,7 +1343,7 @@ TEST_CASE("Parser leaves ':' alone wherever it ascribes a type to a name", "[par
 	// ':' in the language ascribes a type to a name and is consumed by a different site,
 	// so none of these may reach it. This test fails if that diagnostic over-fires.
 	const std::string source_code =
-		R"(module ColonAscription
+		R"(
 type Config =
 {
 	host: Text,
@@ -1361,7 +1358,7 @@ def predicate : fn(Int) -> Bool = fn(x: Int) -> Bool => x > 0;
 def Describe = fn(config: Config, label: Text) -> Text => label ++ config.host;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ColonAscription.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ColonAscription/ColonAscription.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1388,11 +1385,11 @@ TEST_CASE("Parser separates a function-type annotation from an arrow return type
 	// is the lambda's own return position. They are different positions and the
 	// parser must not confuse one for the other.
 	const std::string source_code =
-		R"(module ArrowAnnotation
+		R"(
 def predicate : fn(Int) -> Bool = fn(x: Int) -> Bool => x > 0;
 )";
 
-	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ArrowAnnotation.mmt");
+	MarmotResult::Result<MarmotTest::ParsedSnippet> parse_result = MarmotTest::ParseSnippet(source_code, "ArrowAnnotation/ArrowAnnotation.mmt");
 	if (!parse_result.HasValue())
 	{
 		FAIL(std::string(parse_result.Error().Rendered()));
@@ -1409,14 +1406,14 @@ def predicate : fn(Int) -> Bool = fn(x: Int) -> Bool => x > 0;
 TEST_CASE("Parser rejects channel arrow syntax", "[parser]")
 {
 	const std::string send_source =
-		R"(module ArrowSend
+		R"(
 def Send = fn(c: Channel<Text>) -> Int => { c -> "value"; 0 };
 )";
-	CHECK_FALSE(MarmotTest::ParseSnippet(send_source, "ArrowSend.mmt").HasValue());
+	CHECK_FALSE(MarmotTest::ParseSnippet(send_source, "ArrowSend/ArrowSend.mmt").HasValue());
 
 	const std::string receive_source =
-		R"(module ArrowReceive
+		R"(
 def Receive = fn(c: Channel<Text>) -> Text => <- c;
 )";
-	CHECK_FALSE(MarmotTest::ParseSnippet(receive_source, "ArrowReceive.mmt").HasValue());
+	CHECK_FALSE(MarmotTest::ParseSnippet(receive_source, "ArrowReceive/ArrowReceive.mmt").HasValue());
 }

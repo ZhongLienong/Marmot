@@ -17,7 +17,7 @@ Required metadata:
 
 Optional metadata:
 - `kind`: `success` or `failure` (default: `success`)
-- `module`: module name to prepend when the snippet intentionally omits it
+- `module`: directory name for the temporary module
 """
 
 from __future__ import annotations
@@ -49,16 +49,7 @@ class DocExample:
     snippet_source: str
 
     def generated_source(self) -> str:
-        if self.module_name is None:
-            return self.snippet_source
-
-        if self.snippet_source.lstrip().startswith("module "):
-            raise ValueError(
-                f"{self.doc_path}:{self.start_line} already declares a module; "
-                f"remove module={self.module_name} from the fence metadata."
-            )
-
-        return f"module {self.module_name}\n\n{self.snippet_source}"
+        return self.snippet_source
 
 
 def docs_to_scan(root: Path) -> list[Path]:
@@ -291,7 +282,8 @@ def load_expected_output(root: Path, example: DocExample) -> Optional[str]:
 
 def run_example(root: Path, compiler: Path, example: DocExample) -> Optional[str]:
     compile_source = example.generated_source()
-    compile_path = example.compile_path
+    name = example.module_name or example.compile_path.stem
+    compile_path = example.compile_path.parent / name / example.compile_path.name
     expected_output = load_expected_output(root, example)
     expected_warnings = read_warnings(warnings_snapshot_path(root, example))
 

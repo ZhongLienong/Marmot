@@ -1,0 +1,38 @@
+
+import { IO }
+use IO.
+{
+    PrintLine
+}
+
+class Show<T>
+{
+    show: fn(value: T) -> Text;
+};
+
+type Boxed<T> =
+{
+    item: T
+};
+
+instance Show<Int>
+{
+    def show = fn(value: Int) -> Text => "Int(" ++ (value as Text) ++ ")";
+};
+
+instance Show<Boxed<T>> where Show<T>
+{
+    def show = fn(value: Boxed<T>) -> Text => "Boxed(" ++ Show::show(value.item) ++ ")";
+};
+
+def Length = fn<T>(array: Array<T>) -> Int => #array;
+
+def Append = fn<T>(array: Array<T>, value: T) -> Array<T> => array ++ [value];
+
+def Describe = fn<T>(value: T) -> Text where Show<T> => Show::show(value);
+
+def inner = Boxed(7);
+PrintLine(Show::show(inner));
+PrintLine(Length([1, 2, 3]) as Text);
+PrintLine(Length(Append([1, 2], 3)) as Text);
+PrintLine(Describe(5));

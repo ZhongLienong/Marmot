@@ -4,7 +4,7 @@
 
 TEST_CASE("Expected types stay local to statements, conditions and tuple elements", "[typechecker][checking-context]")
 {
-	const std::string source = R"(module ExpectedContexts
+	const std::string source = R"(
 def choose: fn(Bool) -> (Array<Int>, Array<Text>) = fn(flag) => {
     def number: Int = 1;
     if (fn(value: Int) -> Bool => value > 0)(number) then
@@ -27,7 +27,7 @@ def scaled = fn(factor: Int) -> Array<fn() -> Int> =>
 
 TEST_CASE("An expected-type failure leaves later declaration contexts intact", "[typechecker][checking-context]")
 {
-	const std::string source = R"(module FailedExpectedContext
+	const std::string source = R"(
 def broken: (fn(Int) -> Int, fn(Text) -> Text) =
     (fn(value) => value, fn(value) => 1);
 def later: fn(Int) -> Bool = fn(value) => value;
@@ -44,7 +44,7 @@ def later: fn(Int) -> Bool = fn(value) => value;
 
 TEST_CASE("Deferred generic values retain use-site assumptions without lending them to later bodies", "[typechecker][checking-context]")
 {
-	const std::string declarations = R"(module DeferredContext
+	const std::string declarations = R"(
 class Show<T> { show: fn(value: T) -> Text; };
 def Keep = fn<T>(show: fn(T) -> Text) -> fn(T) -> Text => show;
 def Render = fn<T>(value: T) -> Text where Show<T> => Show::show(value);

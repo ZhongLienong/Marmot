@@ -85,7 +85,7 @@ Using a worker handle reached through a global from a different VM raises
 
 ## Concurrency Functions
 
-Workers and channels are created with functions from `MarmotPrelude/Concurrency.mmt`.
+Workers and channels are created with functions from `MarmotPrelude/Concurrency/Concurrency.mmt`.
 The module declares its VM primitives with `foreign` and no library. It exports
 `Spawn` directly, and the other operations as ordinary Marmot functions that can
 be passed as values when their types are known.
@@ -112,7 +112,7 @@ Concurrency::Close(ch);
 - `Concurrency::Join(w)` blocks and evaluates to `Result<T, WorkerError>`:
   `Ok(value)` when the worker returned, `Err(WorkerError::Cancelled())` when it was
   cancelled, and `Err(WorkerError::Failed(message))` when it stopped with a runtime
-  error. Matching on it, as `Result::Ok(value)`, needs `MarmotPrelude/Result.mmt`
+  error. Matching on it, as `Result::Ok(value)`, needs `MarmotPrelude/Result/Result.mmt`
   imported. `Concurrency.mmt` declares `WorkerError`, and `JoinedOrPanic` for code that
   treats a worker failure as fatal.
 - `Concurrency::MakeChannel(capacity)` creates a typed bounded channel. It takes its
@@ -126,7 +126,7 @@ Auxiliary operations include `Concurrency::Close(ch)`, `Concurrency::Discard(ch)
 `Concurrency::IsDone(w)`, and `Concurrency::Cancel(w)`.
 
 `Concurrency::ParallelMap(values, work, chunk_size)` maps `work` over `values` one
-worker per chunk. It is ordinary Marmot in `MarmotPrelude/Concurrency.mmt`, not a
+worker per chunk. It is ordinary Marmot in `MarmotPrelude/Concurrency/Concurrency.mmt`, not a
 primitive: the per-chunk worker is a lambda that captured `work` and crosses
 with it.
 

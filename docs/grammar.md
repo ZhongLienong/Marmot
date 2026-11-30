@@ -48,21 +48,24 @@ with an explicit `;`. Use `;` between statements on the same line.
 ## Program
 
 ```
-program      = module item* ;
-module       = 'module' moduleName ;
+sourceFile   = item* ;
 item         = import | use | export | statement ;
 statement    = declaration | expression end ;
 end          = ';' | lineBreak | endOfFile ;
 import       = 'import' '{' moduleName (',' moduleName)* ','? '}' ;
 use          = 'use' moduleName '.' '{' IDENTIFIER (',' IDENTIFIER)* ','? '}' ;
-export       = ('public' | 'private') 'export' '{' IDENTIFIER (',' IDENTIFIER)* ','? '}' ;
+export       = 'export' '{' exportName (',' exportName)* ','? '}' ;
+exportName   = (moduleName '::')? IDENTIFIER ;
 moduleName   = IDENTIFIER ('.' IDENTIFIER)* ;
 ```
 
-A program is its top-level items, run in order; there is no entry function, and
-a definition named `main` is an ordinary one.
+A module contains all source files directly in its directory. One file can
+contain executable statements and value initializers, which run in source
+order. Direct named functions are available before initialization. A
+definition named `main` is an ordinary function definition.
 
-`import`, `use`, and export declarations appear only at module scope.
+`import`, `use`, and export declarations appear at the top level of a file.
+Imports and `use` are file-local. Export lists publish names from the module.
 
 Write `import { Name }` to import the module declared as `module Name`. Refer to an
 exported name as `Name::symbol`. Use `use` to bring the bare name into scope.

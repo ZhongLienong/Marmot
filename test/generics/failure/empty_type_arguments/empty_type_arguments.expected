@@ -1,0 +1,6 @@
+Compilation failed :(
+Parser Error at test/generics/failure/empty_type_arguments/empty_type_arguments.mmt:4
+  |
+4 | def point: Point<> = Point(1);
+  |                  ^ Expected at least one type argument between '<' and '>'.
+  |

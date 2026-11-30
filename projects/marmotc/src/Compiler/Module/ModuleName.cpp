@@ -50,7 +50,9 @@ ModuleName ModuleName::Namespace() const
 std::filesystem::path ModuleName::SourcePath(bool within_namespace) const
 {
 	const size_t dot = m_spelling.find('.');
-	std::string relative = within_namespace && dot != std::string::npos ? m_spelling.substr(dot + 1) : m_spelling;
+	std::string relative = within_namespace
+		? (dot == std::string::npos ? std::string() : m_spelling.substr(dot + 1))
+		: m_spelling;
 	std::ranges::replace(relative, '.', '/');
-	return std::filesystem::path(relative + ".mmt");
+	return std::filesystem::path(relative);
 }

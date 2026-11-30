@@ -1,0 +1,7 @@
+Compilation failed :(
+Module Error at test/failure/modules/CircularB/circular_b.mmt:6
+  |
+6 | import { CircularA }
+  |          ^^^^^^^^^ Import cycle: CircularA -> CircularB -> CircularA.
+  |
+  | A module cannot import itself, directly or through the modules it imports.

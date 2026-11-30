@@ -17,8 +17,8 @@ fn plan_for(tree: &TempTree, entry: &str, environment: &[PathBuf]) -> Plan {
 #[test]
 fn without_a_manifest_the_search_paths_are_the_entry_directory_and_marmot_path() {
     let tree = TempTree::new(&[
-        ("app/Main.mmt", "module Main\n"),
-        ("lib/Lib.mmt", "module Lib\n"),
+        ("app/Main/Main.mmt", "\n"),
+        ("lib/Lib/Lib.mmt", "\n"),
     ]);
     let environment = vec![
         tree.path("missing"),
@@ -26,9 +26,9 @@ fn without_a_manifest_the_search_paths_are_the_entry_directory_and_marmot_path()
         tree.path("lib/../lib"),
     ];
 
-    let plan = plan_for(&tree, "app/Main.mmt", &environment);
+    let plan = plan_for(&tree, "app/Main/Main.mmt", &environment);
 
-    assert_eq!(plan.entry, Some(shown(&tree.path("app/Main.mmt"))));
+    assert_eq!(plan.entry, Some(shown(&tree.path("app/Main"))));
     assert_eq!(plan.search_paths, vec![shown(&tree.path("app")), shown(&tree.path("lib"))]);
     assert!(plan.native_libraries.is_empty());
 }
@@ -37,12 +37,12 @@ fn without_a_manifest_the_search_paths_are_the_entry_directory_and_marmot_path()
 fn resolving_installs_packages_and_orders_the_search_paths() {
     let tree = TempTree::new(&[
         ("project.marmot", &project(&[("App", "^1.0.0")])),
-        ("src/Main.mmt", "module Main\n"),
+        ("src/Main/Main.mmt", "\n"),
         (
             "registry/App/package.marmot",
             &package("App", "1.0.0", &[("Zeta", "^1.0.0"), ("Alpha", "^1.0.0")]),
         ),
-        ("registry/App/App.mmt", "module App\n"),
+        ("registry/App/App/App.mmt", "\n"),
         (
             "registry/Zeta/package.marmot",
             &package("Zeta", "1.0.0", &[]),
@@ -51,11 +51,11 @@ fn resolving_installs_packages_and_orders_the_search_paths() {
             "registry/Alpha/package.marmot",
             &package("Alpha", "1.0.0", &[]),
         ),
-        ("MarmotPrelude/IO.mmt", "module IO\n"),
-        ("env/Env.mmt", "module Env\n"),
+        ("MarmotPrelude/IO/IO.mmt", "\n"),
+        ("env/Env/Env.mmt", "\n"),
     ]);
 
-    let plan = plan_for(&tree, "src/Main.mmt", &[tree.path("env"), tree.path("src")]);
+    let plan = plan_for(&tree, "src/Main/Main.mmt", &[tree.path("env"), tree.path("src")]);
 
     // App depends on Zeta and Alpha; with both ready, Alpha goes first.
     assert_eq!(
@@ -70,7 +70,7 @@ fn resolving_installs_packages_and_orders_the_search_paths() {
             shown(&tree.path("env")),
         ]
     );
-    assert_eq!(tree.read("packages/App-1.0.0/App.mmt"), "module App\n");
+    assert_eq!(tree.read("packages/App-1.0.0/App/App.mmt"), "\n");
 
     let lock = tree.read("marmot.lock");
     assert!(
@@ -93,7 +93,7 @@ fn resolving_installs_packages_and_orders_the_search_paths() {
     );
 
     // The lockfile is current, so a second plan reads it and writes nothing.
-    let again = plan_for(&tree, "src/Main.mmt", &[tree.path("env"), tree.path("src")]);
+    let again = plan_for(&tree, "src/Main/Main.mmt", &[tree.path("env"), tree.path("src")]);
     assert_eq!(again, plan);
     assert_eq!(tree.read("marmot.lock"), lock);
 }
@@ -102,17 +102,17 @@ fn resolving_installs_packages_and_orders_the_search_paths() {
 fn analysis_uses_installed_dependencies_without_preparing_them() {
     let tree = TempTree::new(&[
         ("project.marmot", &project(&[("Lib", "^1.0.0")])),
-        ("src/Main.mmt", "module Main\n"),
+        ("src/Main/Main.mmt", "\n"),
         ("registry/Lib/package.marmot", &package("Lib", "1.0.0", &[])),
-        ("registry/Lib/Lib.mmt", "module Lib\n"),
+        ("registry/Lib/Lib.mmt", "\n"),
     ]);
-    let entry = tree.path("src/Main.mmt");
+    let entry = tree.path("src/Main/Main.mmt");
     let missing = analysis_plan(&entry, &[], &compiler()).unwrap_err();
     assert!(missing.contains("marmot install"));
     assert!(!tree.path("marmot.lock").exists());
     assert!(!tree.path("packages").exists());
 
-    let installed = plan_for(&tree, "src/Main.mmt", &[]);
+    let installed = plan_for(&tree, "src/Main/Main.mmt", &[]);
     let lock = tree.read("marmot.lock");
     let (analysis, _) = analysis_plan(&entry, &[], &compiler()).unwrap();
     assert_eq!(analysis.search_paths, installed.search_paths);
@@ -123,7 +123,7 @@ fn analysis_uses_installed_dependencies_without_preparing_them() {
 fn editing_the_manifest_resolves_again() {
     let tree = TempTree::new(&[
         ("project.marmot", &project(&[("Lib", "^1.0.0")])),
-        ("src/Main.mmt", "module Main\n"),
+        ("src/Main/Main.mmt", "\n"),
         (
             "registry/Lib1/package.marmot",
             &package("Lib", "1.0.0", &[]),
@@ -133,7 +133,7 @@ fn editing_the_manifest_resolves_again() {
             &package("Lib", "2.1.0", &[]),
         ),
     ]);
-    let first = plan_for(&tree, "src/Main.mmt", &[]);
+    let first = plan_for(&tree, "src/Main/Main.mmt", &[]);
     assert!(
         first
             .search_paths
@@ -141,7 +141,7 @@ fn editing_the_manifest_resolves_again() {
     );
 
     tree.write("project.marmot", &project(&[("Lib", "^2.0.0")]));
-    let second = plan_for(&tree, "src/Main.mmt", &[]);
+    let second = plan_for(&tree, "src/Main/Main.mmt", &[]);
     assert!(
         second
             .search_paths
@@ -154,11 +154,11 @@ fn editing_the_manifest_resolves_again() {
 fn a_changed_installed_copy_is_replaced_from_the_index() {
     let tree = TempTree::new(&[
         ("project.marmot", &project(&[("Lib", "^1.0.0")])),
-        ("src/Main.mmt", "module Main\n"),
+        ("src/Main/Main.mmt", "\n"),
         ("registry/Lib/package.marmot", &package("Lib", "1.0.0", &[])),
-        ("registry/Lib/Lib.mmt", "module Lib\n"),
+        ("registry/Lib/Lib.mmt", "\n"),
     ]);
-    plan_for(&tree, "src/Main.mmt", &[]);
+    plan_for(&tree, "src/Main/Main.mmt", &[]);
 
     // Someone edits the installed copy's version: the lock no longer holds, and
     // resolving again restores the copy from the registry.
@@ -166,7 +166,7 @@ fn a_changed_installed_copy_is_replaced_from_the_index() {
         "packages/Lib-1.0.0/package.marmot",
         &package("Lib", "3.0.0", &[]),
     );
-    plan_for(&tree, "src/Main.mmt", &[]);
+    plan_for(&tree, "src/Main/Main.mmt", &[]);
     assert_eq!(
         tree.read("packages/Lib-1.0.0/package.marmot"),
         package("Lib", "1.0.0", &[])
@@ -177,15 +177,15 @@ fn a_changed_installed_copy_is_replaced_from_the_index() {
 fn a_changed_package_source_is_a_warning_not_a_resolution() {
     let tree = TempTree::new(&[
         ("project.marmot", &project(&[("Lib", "^1.0.0")])),
-        ("src/Main.mmt", "module Main\n"),
+        ("src/Main/Main.mmt", "\n"),
         ("registry/Lib/package.marmot", &package("Lib", "1.0.0", &[])),
-        ("registry/Lib/Lib.mmt", "module Lib\n"),
+        ("registry/Lib/Lib.mmt", "\n"),
     ]);
-    plan_for(&tree, "src/Main.mmt", &[]);
+    plan_for(&tree, "src/Main/Main.mmt", &[]);
     let lock = tree.read("marmot.lock");
 
-    tree.write("packages/Lib-1.0.0/Lib.mmt", "module Lib\n// edited\n");
-    let (_, warnings) = make_plan(&tree.path("src/Main.mmt"), &[], &compiler()).unwrap();
+    tree.write("packages/Lib-1.0.0/Lib/Lib.mmt", "\n// edited\n");
+    let (_, warnings) = make_plan(&tree.path("src/Main/Main.mmt"), &[], &compiler()).unwrap();
     assert_eq!(
         warnings,
         vec!["Package 'Lib' has changed since the lockfile was generated.".to_string()]
@@ -200,7 +200,7 @@ fn a_package_manifest_is_a_workspace_rooted_at_itself() {
             "Pkg/package.marmot",
             &(package("Pkg", "1.0.0", &[]) + "\n[ffi]\nenabled = true\nlibrary_name = \"pkg\"\n"),
         ),
-        ("Pkg/Pkg.mmt", "module Pkg\n"),
+        ("Pkg/Pkg.mmt", "\n"),
     ]);
 
     let plan = plan_for(&tree, "Pkg/Pkg.mmt", &[]);
@@ -215,7 +215,7 @@ fn a_package_manifest_is_a_workspace_rooted_at_itself() {
 fn native_libraries_come_from_installed_packages() {
     let tree = TempTree::new(&[
         ("project.marmot", &project(&[("Native", "^1.0.0")])),
-        ("src/Main.mmt", "module Main\n"),
+        ("src/Main/Main.mmt", "\n"),
         (
             "registry/Native/package.marmot",
             &(package("Native", "1.0.0", &[])
@@ -223,7 +223,7 @@ fn native_libraries_come_from_installed_packages() {
         ),
     ]);
 
-    let plan = plan_for(&tree, "src/Main.mmt", &[]);
+    let plan = plan_for(&tree, "src/Main/Main.mmt", &[]);
 
     assert_eq!(plan.native_libraries.len(), 1);
     let native = &plan.native_libraries[0];
@@ -240,7 +240,7 @@ fn native_libraries_come_from_installed_packages() {
 
 fn built_package(command: &str) -> TempTree {
     TempTree::new(&[
-        ("app/Main.mmt", "module Main\n"),
+        ("app/Main/Main.mmt", "\n"),
         (
             "built/package.marmot",
             &(package("Built", "1.0.0", &[])
@@ -262,13 +262,13 @@ fn a_native_library_is_built_when_missing_or_older_than_its_package() {
     let tree = built_package(command);
     let builds = || tree.read("built/builds").lines().count();
 
-    let plan = plan_for(&tree, "app/Main.mmt", &[tree.path("built")]);
+    let plan = plan_for(&tree, "app/Main/Main.mmt", &[tree.path("built")]);
     assert_eq!(plan.native_libraries.len(), 1);
     let library = std::fs::read_to_string(&plan.native_libraries[0].path).unwrap();
     assert_eq!(library.trim(), "built");
     assert_eq!(builds(), 1);
 
-    plan_for(&tree, "app/Main.mmt", &[tree.path("built")]);
+    plan_for(&tree, "app/Main/Main.mmt", &[tree.path("built")]);
     assert_eq!(builds(), 1);
 
     let source = tree.path("built/native.c");
@@ -279,7 +279,7 @@ fn a_native_library_is_built_when_missing_or_older_than_its_package() {
         .unwrap()
         .set_modified(SystemTime::now() + Duration::from_secs(60))
         .unwrap();
-    plan_for(&tree, "app/Main.mmt", &[tree.path("built")]);
+    plan_for(&tree, "app/Main/Main.mmt", &[tree.path("built")]);
     assert_eq!(builds(), 2);
 }
 
@@ -288,7 +288,7 @@ fn a_failing_native_build_stops_the_plan_with_its_output() {
     let tree = built_package("echo no compiler && exit 3");
 
     let error = make_plan(
-        &tree.path("app/Main.mmt"),
+        &tree.path("app/Main/Main.mmt"),
         &[tree.path("built")],
         &compiler(),
     )
@@ -304,11 +304,11 @@ fn a_failing_native_build_stops_the_plan_with_its_output() {
 #[test]
 fn a_package_without_ffi_is_not_native() {
     let tree = TempTree::new(&[
-        ("app/Main.mmt", "module Main\n"),
+        ("app/Main/Main.mmt", "\n"),
         ("plain/package.marmot", &package("Plain", "1.0.0", &[])),
     ]);
 
-    let plan = plan_for(&tree, "app/Main.mmt", &[tree.path("plain")]);
+    let plan = plan_for(&tree, "app/Main/Main.mmt", &[tree.path("plain")]);
 
     assert_eq!(plan.search_paths, vec![shown(&tree.path("app")), shown(&tree.path("plain"))]);
     assert!(plan.native_libraries.is_empty());
@@ -317,7 +317,7 @@ fn a_package_without_ffi_is_not_native() {
 #[test]
 fn a_package_that_still_lists_ffi_functions_is_named_in_a_warning() {
     let tree = TempTree::new(&[
-        ("app/Main.mmt", "module Main\n"),
+        ("app/Main/Main.mmt", "\n"),
         (
             "legacy/package.marmot",
             &(package("Legacy", "1.0.0", &[])
@@ -326,7 +326,7 @@ fn a_package_that_still_lists_ffi_functions_is_named_in_a_warning() {
     ]);
 
     let (plan, warnings) = make_plan(
-        &tree.path("app/Main.mmt"),
+        &tree.path("app/Main/Main.mmt"),
         &[tree.path("legacy")],
         &compiler(),
     )
@@ -342,9 +342,9 @@ fn a_package_that_still_lists_ffi_functions_is_named_in_a_warning() {
 fn project_manifest_without_a_project_table_is_an_error() {
     let tree = TempTree::new(&[
         ("project.marmot", "[dependencies]\n"),
-        ("src/Main.mmt", "module Main\n"),
+        ("src/Main/Main.mmt", "\n"),
     ]);
-    let error = make_plan(&tree.path("src/Main.mmt"), &[], &compiler()).unwrap_err();
+    let error = make_plan(&tree.path("src/Main/Main.mmt"), &[], &compiler()).unwrap_err();
     assert!(error.contains("missing [project] table"), "{error}");
 }
 
@@ -355,7 +355,6 @@ fn the_plan_serialises_as_the_compiler_expects() {
         entry: Some("E".into()),
         search_paths: vec!["S".into()],
         module_roots: Default::default(),
-        module_files: Default::default(),
         native_libraries: vec![PlanNativeLibrary {
             name: "n".into(),
             path: "P".into(),

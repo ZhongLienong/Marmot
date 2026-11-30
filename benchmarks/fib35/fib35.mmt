@@ -1,0 +1,17 @@
+
+import { IO, DateTime }
+
+def fib = fn(n: Int) -> Int => if n <= 1
+then n
+else fib(n - 1) + fib(n - 2);
+
+def start = DateTime::NowUnixMillis();
+
+def fib_35 = fib(35);
+
+def end = DateTime::NowUnixMillis();
+
+IO::PrintLine
+(
+    "Fibonacci(35): " ++ (fib_35 as Text) ++ " benchmark took " ++ ((end - start) as Text) ++ " milliseconds"
+);

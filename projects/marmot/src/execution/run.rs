@@ -18,11 +18,10 @@ use std::process::{Command, ExitCode, Output};
 /// long as the returned guard.
 pub(crate) fn program_path(entry: &Path) -> Result<(PathBuf, Option<TemporaryDirectory>), String> {
     let entry = paths::absolute(entry);
-    let directory = entry.parent().map(Path::to_path_buf).unwrap_or_default();
     let mmc = entry.with_extension("mmc");
     let file_name = mmc.file_name().map(PathBuf::from).unwrap_or_default();
 
-    if let Some(workspace) = manifest::find_workspace(&directory)? {
+    if let Some(workspace) = manifest::find_workspace(&entry)? {
         let relative = mmc
             .strip_prefix(&workspace.root)
             .map(Path::to_path_buf)

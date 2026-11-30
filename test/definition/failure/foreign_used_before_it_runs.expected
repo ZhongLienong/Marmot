@@ -1,6 +1,0 @@
-Compilation failed :(
-Parser Error at test/definition/failure/foreign_used_before_it_runs.mmt:5
-  |
-5 | IO::PrintLine(#Cut([1, 2, 3], 0, 1) as Text);
-  |                ^^^ 'Cut' is used here before its definition on line 7 has run. Move the definition above this.
-  |

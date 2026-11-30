@@ -1,0 +1,15 @@
+
+// Test: Import class from another module and use it
+
+import { IO, ShowTC }
+
+// Define a constrained generic function using the imported typeclass
+def display = fn<T>(value: T) -> Text where Show<T> =>
+{
+    Show::show(value)
+};
+
+def result = display(42);
+IO::PrintLine(result);
+
+IO::PrintLine("cross_module_use: PASS");

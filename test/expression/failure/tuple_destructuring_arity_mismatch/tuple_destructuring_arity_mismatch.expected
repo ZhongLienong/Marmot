@@ -1,0 +1,6 @@
+Compilation failed :(
+Type Checker Error at test/expression/failure/tuple_destructuring_arity_mismatch/tuple_destructuring_arity_mismatch.mmt:5
+  |
+5 | def (left, right) = triple;
+  |     ^ Tuple pattern has 2 elements but the value has 3.
+  |

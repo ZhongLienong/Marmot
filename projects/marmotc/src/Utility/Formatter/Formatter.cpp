@@ -211,8 +211,7 @@ namespace
 		case TokenName::MODULE:
 		case TokenName::IMPORT:
 		case TokenName::USE:
-		case TokenName::PUBLIC:
-		case TokenName::PRIVATE:
+		case TokenName::EXPORT:
 		case TokenName::DEF:
 		case TokenName::CLASS:
 		case TokenName::INSTANCE:
@@ -233,8 +232,7 @@ namespace
 			return TopLevelCategory::Module;
 		case TokenName::IMPORT:
 		case TokenName::USE:
-		case TokenName::PUBLIC:
-		case TokenName::PRIVATE:
+		case TokenName::EXPORT:
 			return TopLevelCategory::ImportLike;
 		default:
 			return TopLevelCategory::Declaration;
@@ -1285,8 +1283,7 @@ namespace
 			case TokenName::MODULE:
 			case TokenName::IMPORT:
 			case TokenName::USE:
-			case TokenName::PUBLIC:
-			case TokenName::PRIVATE:
+			case TokenName::EXPORT:
 			case TokenName::DEF:
 			case TokenName::CLASS:
 			case TokenName::INSTANCE:

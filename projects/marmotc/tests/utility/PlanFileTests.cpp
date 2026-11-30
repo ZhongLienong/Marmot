@@ -18,8 +18,8 @@ namespace
 	{
 		return MarmotTest::TempProject
 		({
-			MarmotTest::TempProjectFile("src/Main.mmt", "module Main\nimport { Greeting }\ndef main = fn() -> Int => Greeting::Answer();\n"),
-			MarmotTest::TempProjectFile("lib/Greeting.mmt", "module Greeting\npublic export { Answer }\ndef Answer = fn() -> Int => 42;\n"),
+			MarmotTest::TempProjectFile("src/Main/Main.mmt", "\nimport { Greeting }\ndef main = fn() -> Int => Greeting::Answer();\n"),
+			MarmotTest::TempProjectFile("lib/Greeting/Greeting.mmt", "\nexport { Answer }\ndef Answer = fn() -> Int => 42;\n"),
 			MarmotTest::TempProjectFile("native/bin/native.dll", "not a library\n"),
 		});
 	}
@@ -37,7 +37,7 @@ TEST_CASE("A build plan resolves its paths against the plan's directory", "[plan
 	const MarmotTest::TempProject project = PlanProject();
 	const MarmotBuildPlan::PlanResult plan = MarmotBuildPlan::Parse(R"({
 		"version": 1,
-		"entry": "src/Main.mmt",
+		"entry": "src/Main/Main.mmt",
 		"search_paths": ["lib"],
 		"native_libraries": [
 			{ "name": "native", "thread_safe": true, "checksum": "sha256:00" },
@@ -46,7 +46,7 @@ TEST_CASE("A build plan resolves its paths against the plan's directory", "[plan
 	})", project.Root());
 	REQUIRE(plan.HasValue());
 
-	CHECK(plan->m_entry == MarmotCompiler::Optional<std::filesystem::path>(project.Path("src/Main.mmt")));
+	CHECK(plan->m_entry == MarmotCompiler::Optional<std::filesystem::path>(project.Path("src/Main/Main.mmt")));
 	REQUIRE(plan->m_inputs.SearchPaths().size() == 1u);
 	CHECK(plan->m_inputs.SearchPaths().front() == std::filesystem::weakly_canonical(project.Path("lib")));
 
@@ -65,15 +65,15 @@ TEST_CASE("A build plan rejects what it does not understand", "[plan]")
 	const std::filesystem::path base = project.Root();
 
 	CHECK(CheckError(R"([])", base) == "the plan must be a JSON object, found array");
-	CHECK(CheckError(R"({"entry": "src/Main.mmt"})", base) == "plan: missing \"version\"");
-	CHECK(CheckError(R"({"version": 2, "entry": "src/Main.mmt"})", base) == "version: this compiler reads plan version 1; the plan says 2");
+	CHECK(CheckError(R"({"entry": "src/Main/Main.mmt"})", base) == "plan: missing \"version\"");
+	CHECK(CheckError(R"({"version": 2, "entry": "src/Main/Main.mmt"})", base) == "version: this compiler reads plan version 1; the plan says 2");
 	const MarmotBuildPlan::PlanResult without_entry = MarmotBuildPlan::Parse(R"({"version": 1, "search_paths": ["lib"]})", base);
 	REQUIRE(without_entry.HasValue());
 	CHECK_FALSE(without_entry->m_entry.HasValue());
-	CHECK(CheckError(R"({"version": 1, "entry": "src/Missing.mmt"})", base).starts_with("entry: no such file: "));
-	CHECK(CheckError(R"({"version": 1, "entry": "src/Main.mmt", "serach_paths": []})", base) == "plan: unknown member \"serach_paths\"");
-	CHECK(CheckError(R"({"version": 1, "entry": "src/Main.mmt", "search_paths": ["lib", 3]})", base) == "search_paths[1]: expected a string, found number");
-	CHECK(CheckError(R"({"version": 1, "entry": "src/Main.mmt", "search_paths": ["nowhere"]})", base).starts_with("search_paths[0]: not a directory: "));
+	CHECK(CheckError(R"({"version": 1, "entry": "src/Missing/Missing.mmt"})", base).starts_with("entry: no such module directory: "));
+	CHECK(CheckError(R"({"version": 1, "entry": "src/Main/Main.mmt", "serach_paths": []})", base) == "plan: unknown member \"serach_paths\"");
+	CHECK(CheckError(R"({"version": 1, "entry": "src/Main/Main.mmt", "search_paths": ["lib", 3]})", base) == "search_paths[1]: expected a string, found number");
+	CHECK(CheckError(R"({"version": 1, "entry": "src/Main/Main.mmt", "search_paths": ["nowhere"]})", base).starts_with("search_paths[0]: not a directory: "));
 	CHECK(CheckError(R"({"version": 1, "native_libraries": [{"checksum": "sha256:00"}]})", base) == "native_libraries[0]: missing \"name\"");
 	// Where a library's file is belongs to the machine that runs the program.
 	CHECK(CheckError(R"({"version": 1, "native_libraries": [{"name": "n", "path": "n.dll"}]})", base)

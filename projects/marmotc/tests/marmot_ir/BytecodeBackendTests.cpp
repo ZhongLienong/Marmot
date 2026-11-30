@@ -49,13 +49,13 @@ namespace
 
 TEST_CASE("The backend leaves a value used once, where it is made, on the stack", "[marmot_ir][backend]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(module Stack
+	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(
 def Square = fn(n: Int) -> Int => (n * n) + 1;
 )");
 	REQUIRE(lowered.HasValue());
 
 	const BytecodeModule bytecode = RequireBytecode(lowered.Value());
-	REQUIRE(bytecode.m_procedure_names[1u] == "Square@Stack");
+	REQUIRE(bytecode.m_procedure_names[1u] == "Square@Test");
 	CHECK(Opcodes(bytecode.m_procedures[1u]) == std::vector<OpCode>
 	{
 		OpCode::GET_LOCAL2,
@@ -68,7 +68,7 @@ def Square = fn(n: Int) -> Int => (n * n) + 1;
 
 TEST_CASE("The backend jumps on a comparison without making its Bool", "[marmot_ir][backend]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(module Fused
+	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(
 def Fib = fn(n: Int) -> Int => if n <= 1 then n else Fib(n - 1) + Fib(n - 2);
 def Order = fn(a: Float, b: Float) -> Int => if a < b then 0 else 1;
 )");
@@ -100,7 +100,7 @@ def Order = fn(a: Float, b: Float) -> Int => if a < b then 0 else 1;
 
 TEST_CASE("Two values in slots that are never live at once share one", "[marmot_ir][backend]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(module Share
+	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(
 def Twice = fn(n: Int) -> Int => {
 	def a = n * 3;
 	def b = a + a;
@@ -119,21 +119,21 @@ def Twice = fn(n: Int) -> Int => {
 
 TEST_CASE("The backend makes the top-level function procedure 0 and names each procedure for its module", "[marmot_ir][backend]")
 {
-	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(module Names
+	MarmotResult::DiagnosticsResult<LoweredModule> lowered = MarmotTest::LowerSnippetWithDiagnostics(R"(
 def One = fn() -> Int => 1;
 def two = One() + 1;
 )");
 	REQUIRE(lowered.HasValue());
 
 	const BytecodeModule bytecode = RequireBytecode(lowered.Value());
-	CHECK(bytecode.m_procedure_names == std::vector<std::string>{ "$main$@Names", "One@Names" });
+	CHECK(bytecode.m_procedure_names == std::vector<std::string>{ "$main$@Test", "One@Test" });
 	CHECK(bytecode.m_global_variables == std::vector<std::string>{ "One", "two" });
 	CHECK(Opcodes(bytecode.m_procedures[0u]).back() == OpCode::RETURN);
 }
 
 TEST_CASE("Linked procedures list the globals read through recursive calls and new closures", "[marmot_ir][backend][linker]")
 {
-	std::string source = "module References\n";
+	std::string source = "\n";
 	for (int index = 0; index < 258; index += 1)
 	{
 		source += std::format("def padding{} = 0;\n", index);
@@ -155,13 +155,13 @@ def MakeReader = fn(n: Int) -> fn() -> Int => fn() -> Int => n + left;
 	REQUIRE(executable.GetGlobalVariable(258) == "left");
 	REQUIRE(executable.GetGlobalVariable(259) == "right");
 
-	for (const std::string_view name : { "Even@References", "Odd@References", "MakeReader@References" })
+	for (const std::string_view name : { "Even@Test", "Odd@Test", "MakeReader@Test" })
 	{
 		CAPTURE(name);
 		const std::vector<std::string>::const_iterator procedure_name = std::ranges::find(executable.m_procedure_names, name);
 		REQUIRE(procedure_name != executable.m_procedure_names.end());
 		const BytecodeStream& procedure = executable.GetBytecodeStream(static_cast<int>(procedure_name - executable.m_procedure_names.begin()));
-		if (name == "MakeReader@References")
+		if (name == "MakeReader@Test")
 		{
 			CHECK(procedure.GetReferencedGlobals() == std::vector<uint16_t>{ 258u });
 		}
@@ -169,7 +169,7 @@ def MakeReader = fn(n: Int) -> fn() -> Int => fn() -> Int => n + left;
 		{
 			CHECK(procedure.GetReferencedGlobals() == std::vector<uint16_t>{ 258u, 259u });
 		}
-		if (name == "Even@References")
+		if (name == "Even@Test")
 		{
 			std::vector<uint8_t> global_operands;
 			for (int offset = 0; offset < procedure.GetByteCodeSize(); offset += OpCodeTable::Length(procedure.ReadByteCode(offset)))
@@ -190,7 +190,7 @@ def MakeReader = fn(n: Int) -> fn() -> Int => fn() -> Int => n + left;
 // stored the first before reading the second would get wrong.
 TEST_CASE("The backend reads a union's tag and fields straight from its slot in a loop", "[marmot_ir][backend]")
 {
-	MarmotResult::DiagnosticsResult<BytecodeModule> bytecode = MarmotTest::GenerateBytecodeSnippetWithDiagnostics(R"(module Walk
+	MarmotResult::DiagnosticsResult<BytecodeModule> bytecode = MarmotTest::GenerateBytecodeSnippetWithDiagnostics(R"(
 type Chain = End | Link(Int, Chain);
 def Sum = fn(chain: Chain, total: Int) -> Int => match chain with
 	case Chain::Link(value, rest) => Sum(rest, total + value)
@@ -200,7 +200,7 @@ def Sum = fn(chain: Chain, total: Int) -> Int => match chain with
 
 	// The match's last arm needs no test of its own, so the tag is read once,
 	// from the slot, and not kept.
-	REQUIRE(bytecode->m_procedure_names[1u] == "Sum@Walk");
+	REQUIRE(bytecode->m_procedure_names[1u] == "Sum@Test");
 	CHECK(Opcodes(bytecode->m_procedures[1u]) == std::vector<OpCode>
 	{
 		OpCode::PUSH_PLACEHOLDER,
@@ -220,7 +220,7 @@ def Sum = fn(chain: Chain, total: Int) -> Int => match chain with
 
 TEST_CASE("The backend compares, steps and builds from slots in a loop without the stack", "[marmot_ir][backend]")
 {
-	MarmotResult::DiagnosticsResult<BytecodeModule> bytecode = MarmotTest::GenerateBytecodeSnippetWithDiagnostics(R"(module Split
+	MarmotResult::DiagnosticsResult<BytecodeModule> bytecode = MarmotTest::GenerateBytecodeSnippetWithDiagnostics(R"(
 type Chain = End | Link(Int, Chain);
 def Keep = fn(values: Array<Int>, index: Int, pivot: Int, below: Chain) -> Chain =>
 	if index < 0
@@ -240,7 +240,7 @@ def Doubles = fn(n: Int) -> Array<Int> => [i * 2 for i in 0..1..n];
 
 	// A union made of two locals is one instruction; one made of a value
 	// computed on the stack is built there.
-	REQUIRE(bytecode->m_procedure_names[1u] == "Keep@Split");
+	REQUIRE(bytecode->m_procedure_names[1u] == "Keep@Test");
 	CHECK(Opcodes(bytecode->m_procedures[1u]) == std::vector<OpCode>
 	{
 		OpCode::PUSH_PLACEHOLDER,
@@ -264,7 +264,7 @@ def Doubles = fn(n: Int) -> Array<Int> => [i * 2 for i in 0..1..n];
 		OpCode::STORE_LOCAL,
 		OpCode::JUMP_BACK
 	});
-	REQUIRE(bytecode->m_procedure_names[2u] == "Doubles@Split");
+	REQUIRE(bytecode->m_procedure_names[2u] == "Doubles@Test");
 	CHECK(Opcodes(bytecode->m_procedures[2u]) == std::vector<OpCode>
 	{
 		OpCode::PUSH_PLACEHOLDER,

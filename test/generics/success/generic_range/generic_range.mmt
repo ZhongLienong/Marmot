@@ -1,0 +1,34 @@
+
+// Test: Generic functions that create and use Range<T> internally
+// Expected: Each instantiation should get independent type variables for the range element type
+// A generic range bound is a number only where the definition says Numeric<T>.
+
+import { Numeric }
+
+def CountUp = fn<T>(start: T, step: T, end: T) -> Unit where Numeric<T> =>
+{
+    for x in start..step..end
+    {
+        x;
+    };
+    ()
+};
+
+CountUp(0, 1, 10);
+CountUp(0.0, 0.5, 5.0);
+
+def IterateTwice = fn<T>(start: T, step: T, end: T) -> Unit where Numeric<T> =>
+{
+    for x in start..step..end
+    {
+        x;
+    };
+    for y in start..step..end
+    {
+        y;
+    };
+    ()
+};
+
+IterateTwice(1, 2, 20);
+IterateTwice(1.0, 1.5, 10.0);

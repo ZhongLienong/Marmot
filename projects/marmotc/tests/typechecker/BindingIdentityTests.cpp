@@ -32,17 +32,17 @@ TEST_CASE("Source binding references keep their meaning independently of diagnos
 {
 	const std::vector<std::string> sources
 	{
-		R"(module BindingIdentity
+		R"(
 def choose = fn(input: Text) -> Text => {
     def kept = input;
     (fn() -> Text => (fn() -> Text => kept)())()
 };
 )",
-		R"(module BindingIdentity
+		R"(
 def choose = fn(input: (Int, Text)) -> Text =>
     match input with case (_, text) => (fn() -> Text => text)();
 )",
-		R"(module BindingIdentity
+		R"(
 def choose = fn(input: Text) -> Text => {
     def identity = fn<T>(value: T) -> T => value;
     def count = identity(1);

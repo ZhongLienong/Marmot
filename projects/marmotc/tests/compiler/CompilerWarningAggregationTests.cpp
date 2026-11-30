@@ -33,9 +33,9 @@ TEST_CASE("CompileFileWithReport preserves aggregated warning order without rend
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Alpha.mmt",
-			R"(module Alpha
-public export { Value }
+			"Alpha/Alpha.mmt",
+			R"(
+export { Value }
 def Value = fn() -> Int => {
 	def used = 1;
 	def unusedAlpha = 2;
@@ -45,9 +45,9 @@ def Value = fn() -> Int => {
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Zulu.mmt",
-			R"(module Zulu
-public export { Value }
+			"Zulu/Zulu.mmt",
+			R"(
+export { Value }
 def Value = fn() -> Int => {
 	def used = 3;
 	def unusedZulu = 4;
@@ -57,15 +57,15 @@ def Value = fn() -> Int => {
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			R"(module Main
+			"Main/Main.mmt",
+			R"(
 import { Alpha, Zulu }
 def main = fn() -> Int => Alpha::Value() + Zulu::Value();
 )"
 		)
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
+	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
 
 	MarmotTest::OutputCapture capture;
 	MarmotDriver::CompileFileWithReportResult compile_result = MarmotDriver::CompileFileWithReport(main_file_path);
@@ -92,7 +92,7 @@ def main = fn() -> Int => Alpha::Value() + Zulu::Value();
 TEST_CASE("Compiler report preserves warnings when a later compilation stage fails", "[compiler][warning][report]")
 {
 	const std::string source_code =
-		R"(module WarningWithCodegenFailure
+		R"(
 type Pair =
 {
 	value: Int
@@ -109,7 +109,7 @@ def main = fn() -> Int => {
 )";
 
 	MarmotResult::CompiledProgramReportResult compile_result =
-		MarmotTest::CompileSnippetWithReport(source_code, "WarningWithCodegenFailure.mmt");
+		MarmotTest::CompileSnippetWithReport(source_code, "WarningWithCodegenFailure/WarningWithCodegenFailure.mmt");
 	REQUIRE_FALSE(compile_result.HasValue());
 
 	const MarmotResult::CompilerReport& report = MarmotTest::CompilationReport(compile_result);
@@ -139,8 +139,8 @@ TEST_CASE("A successful compile renders its warnings from the final report", "[c
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			R"(module Main
+			"Main/Main.mmt",
+			R"(
 def main = fn() -> Int => {
 	def used = 1;
 	def unused = 2;
@@ -150,7 +150,7 @@ def main = fn() -> Int => {
 		)
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
+	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
 
 	const MarmotDriver::CompileFileWithReportResult compiled = MarmotDriver::CompileFileWithReport(main_file_path);
 	REQUIRE(compiled.HasValue());
@@ -170,38 +170,38 @@ TEST_CASE("Every failing module is reported in build order for any worker count"
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Alpha.mmt",
-			R"(module Alpha
-public export { Value }
+			"Alpha/Alpha.mmt",
+			R"(
+export { Value }
 def Value: Int = "alpha";
 )"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Zulu.mmt",
-			R"(module Zulu
-public export { Value }
+			"Zulu/Zulu.mmt",
+			R"(
+export { Value }
 def Value: Int = "zulu";
 )"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			R"(module Main
+			"Main/Main.mmt",
+			R"(
 import { Alpha, Zulu }
 def total = Alpha::Value + Zulu::Value;
 )"
 		)
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
+	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
 	const std::string sequential = RenderedFailure(main_file_path, 1u);
 	const size_t alpha = sequential.find("Alpha.mmt:3");
 	const size_t zulu = sequential.find("Zulu.mmt:3");
 	REQUIRE(alpha != std::string::npos);
 	REQUIRE(zulu != std::string::npos);
 	CHECK(alpha < zulu);
-	CHECK(sequential.find("Main.mmt") == std::string::npos);
+	CHECK(sequential.find("Main/Main.mmt") == std::string::npos);
 
 	for (size_t run = 0u; run < 20u; run += 1u)
 	{

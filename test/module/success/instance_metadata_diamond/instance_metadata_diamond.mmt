@@ -1,0 +1,10 @@
+
+import { IO, InstanceMetadataLeft, InstanceMetadataRight }
+
+// A shared constrained instance arrives twice beside a different associated type.
+def number: Int = Select::Get(InstanceMetadataLeft::Box(7));
+
+def text: Text = Select::Get(InstanceMetadataRight::Extra("ok"));
+
+IO::PrintLine(number as Text);
+IO::PrintLine(text);

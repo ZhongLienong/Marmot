@@ -69,6 +69,7 @@ struct BytecodeModule
 	ImportList m_imports;
 	StringPool m_string_pool;
 	ProcedureNameList m_procedure_names;
+	std::vector<std::string> m_procedure_source_files;
 	GlobalVariableList m_global_variables;
 	// One per global, true where it holds a pointer.
 	std::vector<bool> m_global_pointers;

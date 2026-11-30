@@ -2137,6 +2137,7 @@ MarmotResult::BytecodeBackendResult BytecodeBackend::Emit() &&
 	BytecodeModule bytecode(module.m_name, std::filesystem::path(m_file_name));
 	bytecode.m_procedures.resize(module.m_functions.size());
 	bytecode.m_procedure_names.resize(module.m_functions.size());
+	bytecode.m_procedure_source_files.resize(module.m_functions.size());
 	for (uint32_t function = 0u; function < module.m_functions.size(); function += 1u)
 	{
 		const MarmotIRFunction& ir_function = module.m_functions[function];
@@ -2151,6 +2152,7 @@ MarmotResult::BytecodeBackendResult BytecodeBackend::Emit() &&
 		const size_t index = m_procedure_indices[function];
 		bytecode.m_procedures[index] = std::move(procedure).Value();
 		bytecode.m_procedure_names[index] = std::format("{}@{}", ir_function.m_name, owner);
+		bytecode.m_procedure_source_files[index] = ir_function.m_source_file;
 	}
 
 	bytecode.m_string_pool = std::move(m_string_pool);

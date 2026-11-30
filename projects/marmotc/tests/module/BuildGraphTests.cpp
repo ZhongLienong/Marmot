@@ -25,23 +25,7 @@ namespace
 {
 	MarmotResult::Result<BuildGraph> GenerateBuildGraphFromFile(const std::filesystem::path& file_path)
 	{
-		std::ifstream input_file(file_path);
-		if (!input_file.is_open())
-		{
-			return MarmotCompiler::Failure(CompilerError::Simple(CompilerStage::Module, "Could not open a test module."));
-		}
-
-		std::ostringstream buffer;
-		buffer << input_file.rdbuf();
-
-		MarmotTest::SourceFixture source_fixture(buffer.str(), file_path.string());
-		MarmotResult::LexerResult lex_result = Lexer(std::string(source_fixture.SourceCode()), source_fixture.FileName()).Lex();
-		if (!lex_result.HasValue())
-		{
-			return MarmotCompiler::Failure(std::move(lex_result.Error()));
-		}
-
-		return ModuleManager::GenerateBuildGraph(std::move(lex_result.Value()), source_fixture.FileName(), source_fixture.SourceLines(), MarmotDriver::EnvironmentCompilationInputs(source_fixture.FileName()));
+		return ModuleManager::GenerateBuildGraph(file_path.parent_path(), MarmotDriver::EnvironmentCompilationInputs(file_path));
 	}
 
 	void CheckDiagnosticLocation(const CompilerError& error, const std::filesystem::path& expected_file_path, int expected_line)
@@ -60,34 +44,19 @@ namespace
 	}
 }
 
-TEST_CASE("Discovery reports errors in import traversal order", "[module][discovery]")
-{
-	const MarmotTest::TempProject project
-	({
-		MarmotTest::TempProjectFile("Main.mmt", "module Main\nimport { First, Second, Missing }\n"),
-		MarmotTest::TempProjectFile("First.mmt", "def value = 1;\n"),
-		MarmotTest::TempProjectFile("Second.mmt", "module Second\ndef value = \"unterminated\n")
-	});
-	const std::filesystem::path main = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
-	MarmotResult::ModuleManagerResult graph = GenerateBuildGraphFromFile(main);
-	REQUIRE(!graph.HasValue());
-	REQUIRE(graph.Error().m_code == CompilerErrorCode::ModuleDeclarationMissing);
-	CheckDiagnosticLocation(graph.Error(), std::filesystem::weakly_canonical(project.Path("First.mmt")), 1);
-}
-
 TEST_CASE("Discovery attributes an unresolved import to the first importer", "[module][discovery]")
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Main.mmt", "module Main\nimport { Nested, Directory }\n"),
-		MarmotTest::TempProjectFile("Nested.mmt", "module Nested\nimport { Directory }\n")
+		MarmotTest::TempProjectFile("Main/Main.mmt", "\nimport { Nested, Directory }\n"),
+		MarmotTest::TempProjectFile("Nested/Nested.mmt", "\nimport { Directory }\n")
 	});
-	std::filesystem::create_directory(project.Path("Directory.mmt"));
-	const std::filesystem::path main = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
+	std::filesystem::create_directory(project.Path("Directory"));
+	const std::filesystem::path main = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
 	MarmotResult::ModuleManagerResult graph = GenerateBuildGraphFromFile(main);
 	REQUIRE(!graph.HasValue());
 	REQUIRE(graph.Error().m_code == CompilerErrorCode::ModuleImportResolutionFailed);
-	CheckDiagnosticLocation(graph.Error(), std::filesystem::weakly_canonical(project.Path("Nested.mmt")), 2);
+	CheckDiagnosticLocation(graph.Error(), std::filesystem::weakly_canonical(project.Path("Nested/Nested.mmt")), 2);
 }
 
 TEST_CASE("BuildGraph computes deterministic compilation tiers for shared dependencies", "[module][graph]")
@@ -129,31 +98,31 @@ TEST_CASE("ModuleManager preserves dependency metadata and strips module stateme
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			"module Main\n"
+			"Main/Main.mmt",
+			"\n"
 			"import { Lib, Util }\n"
 			"use Lib.{PrintLine, Parse}\n"
 			"def main = fn() -> Int => 0;\n"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Lib.mmt",
-			"module Lib\n"
-			"public export { PrintLine, Parse, }\n"
+			"Lib/Lib.mmt",
+			"\n"
+			"export { PrintLine, Parse, }\n"
 			"def PrintLine = fn() -> Int => 0;\n"
 			"def Parse = fn() -> Int => 0;\n"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Util.mmt",
-			"module Util\n"
+			"Util/Util.mmt",
+			"\n"
 			"def value = 1;\n"
 		)
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
-	const std::filesystem::path lib_file_path = std::filesystem::weakly_canonical(project.Path("Lib.mmt"));
-	const std::filesystem::path util_file_path = std::filesystem::weakly_canonical(project.Path("Util.mmt"));
+	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
+	const std::filesystem::path lib_file_path = std::filesystem::weakly_canonical(project.Path("Lib/Lib.mmt"));
+	const std::filesystem::path util_file_path = std::filesystem::weakly_canonical(project.Path("Util/Util.mmt"));
 
 	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(main_file_path);
 	if (!graph_result.HasValue())
@@ -163,25 +132,25 @@ TEST_CASE("ModuleManager preserves dependency metadata and strips module stateme
 
 	const BuildGraph& graph = graph_result.Value();
 	REQUIRE(graph.m_nodes.size() == 3);
-	REQUIRE(graph.m_nodes.contains(main_file_path.string()));
-	REQUIRE(graph.m_nodes.contains(lib_file_path.string()));
-	REQUIRE(graph.m_nodes.contains(util_file_path.string()));
+	REQUIRE(graph.m_nodes.contains(main_file_path.parent_path().string()));
+	REQUIRE(graph.m_nodes.contains(lib_file_path.parent_path().string()));
+	REQUIRE(graph.m_nodes.contains(util_file_path.parent_path().string()));
 
-	const BuildGraph::BuildNode& main_node = graph.m_nodes.at(main_file_path.string());
+	const BuildGraph::BuildNode& main_node = graph.m_nodes.at(main_file_path.parent_path().string());
 	REQUIRE(main_node.m_dependencies == std::vector<ModuleName>{ ModuleName::Parse("Lib").Value(), ModuleName::Parse("Util").Value() });
 
-	REQUIRE(graph.m_nodes.at(main_file_path.string()).m_use_imports.size() == 2);
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[0].m_module_name == "Lib");
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[0].m_symbol_name == "PrintLine");
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[1].m_module_name == "Lib");
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[1].m_symbol_name == "Parse");
+	REQUIRE(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports.size() == 2);
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[0].m_module_name == "Lib");
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[0].m_symbol_name == "PrintLine");
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[1].m_module_name == "Lib");
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[1].m_symbol_name == "Parse");
 
-	REQUIRE(graph.m_module_declarations.at(main_file_path.string()).ModuleName() == "Main");
-	REQUIRE(graph.m_module_declarations.at(lib_file_path.string()).ModuleName() == "Lib");
-	REQUIRE(graph.m_module_declarations.at(lib_file_path.string()).HasExport("PrintLine"));
-	REQUIRE(graph.m_module_declarations.at(lib_file_path.string()).HasExport("Parse"));
+	REQUIRE(graph.m_module_declarations.at(main_file_path.parent_path().string()).ModuleName() == "Main");
+	REQUIRE(graph.m_module_declarations.at(lib_file_path.parent_path().string()).ModuleName() == "Lib");
+	REQUIRE(graph.m_module_declarations.at(lib_file_path.parent_path().string()).HasExport("PrintLine"));
+	REQUIRE(graph.m_module_declarations.at(lib_file_path.parent_path().string()).HasExport("Parse"));
 
-	const std::vector<Token::Name> remaining_tokens = MarmotTest::CollectTokenNames(main_node.m_tokens);
+	const std::vector<Token::Name> remaining_tokens = MarmotTest::CollectTokenNames(main_node.m_sources.front().m_tokens);
 	CHECK(std::ranges::find(remaining_tokens, Token::Name::MODULE) == remaining_tokens.end());
 	CHECK(std::ranges::find(remaining_tokens, Token::Name::IMPORT) == remaining_tokens.end());
 	CHECK(std::ranges::find(remaining_tokens, Token::Name::USE) == remaining_tokens.end());
@@ -189,8 +158,8 @@ TEST_CASE("ModuleManager preserves dependency metadata and strips module stateme
 
 	const std::vector<std::vector<std::string>> expected_tiers
 	{
-		{ lib_file_path.string(), util_file_path.string() },
-		{ main_file_path.string() }
+		{ lib_file_path.parent_path().string(), util_file_path.parent_path().string() },
+		{ main_file_path.parent_path().string() }
 	};
 	REQUIRE(graph.GetCompilationTiers() == expected_tiers);
 }
@@ -205,17 +174,17 @@ TEST_CASE("ModuleManager rejects malformed export lists", "[module][discovery]")
 	const ExportSyntaxCase cases[]
 	{
 		{ "public export", "Expected '{' after 'export'." },
-		{ "public export {}", "Expected at least one name in export list." },
+		{ "export {}", "Expected at least one name in export list." },
 		{ "private export { Value Other }", "Expected ',' or '}' in export list." },
-		{ "public export { Value,, 42 }", "Expected identifier in export list." },
-		{ "public export { Value, 42 }", "Expected identifier in export list." },
-		{ "public export { Value", "Expected '}' to close export list." }
+		{ "export { Value,, 42 }", "Expected identifier in export list." },
+		{ "export { Value, 42 }", "Expected identifier in export list." },
+		{ "export { Value", "Expected '}' to close export list." }
 	};
 
 	for (const ExportSyntaxCase& test_case : cases)
 	{
 		CAPTURE(test_case.m_export);
-		const MarmotTest::SourceFixture source(std::format("module Main\ndef Value = 1;\ndef Other = 2;\n{}\n", test_case.m_export));
+		const MarmotTest::SourceFixture source(std::format("\ndef Value = 1;\ndef Other = 2;\n{}\n", test_case.m_export));
 		MarmotResult::LexerResult tokens = Lexer(std::string(source.SourceCode()), source.FileName()).Lex();
 		REQUIRE(tokens.HasValue());
 		MarmotResult::ModuleManagerResult graph = ModuleManager::GenerateBuildGraph(std::move(tokens).Value(), source.FileName(), source.SourceLines(), CompilationInputs());
@@ -233,23 +202,23 @@ TEST_CASE("ModuleManager preserves dotted module names in use imports", "[module
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			"module Main\n"
+			"Main/Main.mmt",
+			"\n"
 			"import { Math.Vector }\n"
 			"use Math.Vector.{add, sub,}\n"
 			"def main = fn() -> Int => 0;\n"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Math/Vector.mmt",
-			"module Math.Vector\n"
-			"public export { add, sub }\n"
+			"Math/Vector/Vector.mmt",
+			"\n"
+			"export { add, sub }\n"
 			"def add = 1;\n"
 			"def sub = 0;\n"
 		)
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
+	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
 
 	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(main_file_path);
 	if (!graph_result.HasValue())
@@ -258,117 +227,11 @@ TEST_CASE("ModuleManager preserves dotted module names in use imports", "[module
 	}
 
 	const BuildGraph& graph = graph_result.Value();
-	REQUIRE(graph.m_nodes.at(main_file_path.string()).m_use_imports.size() == 2u);
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[0].m_module_name == "Math.Vector");
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[0].m_symbol_name == "add");
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[1].m_module_name == "Math.Vector");
-	CHECK(graph.m_nodes.at(main_file_path.string()).m_use_imports[1].m_symbol_name == "sub");
-}
-
-TEST_CASE("ModuleManager requires an explicit module declaration in every file", "[module][graph]")
-{
-	const MarmotTest::TempProject project
-	({
-		MarmotTest::TempProjectFile
-		(
-			"MissingModule.mmt",
-			"def value = 1;\n"
-		)
-	});
-
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("MissingModule.mmt"));
-	REQUIRE_FALSE(graph_result.HasValue());
-
-	const CompilerError& error = graph_result.Error();
-	MarmotTest::ErrorExpectation expectation;
-	expectation.m_stage = CompilerStage::Module;
-	expectation.m_code = CompilerErrorCode::ModuleDeclarationMissing;
-	expectation.m_message_substrings = { "Module declaration required", "exactly one" };
-	RequireErrorMatches(error, expectation);
-}
-
-TEST_CASE("ModuleManager rejects multiple module declarations in one file", "[module][graph]")
-{
-	const MarmotTest::TempProject project
-	({
-		MarmotTest::TempProjectFile
-		(
-			"MultipleModules.mmt",
-			"module First\n"
-			"module Second\n"
-			"def value = 1;\n"
-		)
-	});
-
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("MultipleModules.mmt"));
-	REQUIRE_FALSE(graph_result.HasValue());
-
-	const CompilerError& error = graph_result.Error();
-	MarmotTest::ErrorExpectation expectation;
-	expectation.m_stage = CompilerStage::Module;
-	expectation.m_code = CompilerErrorCode::ModuleDeclarationDuplicate;
-	expectation.m_message_substrings = { "Multiple module declarations", "exactly one" };
-	RequireErrorMatches(error, expectation);
-}
-
-TEST_CASE("ModuleManager requires the module declaration to be the first top-level statement", "[module][graph]")
-{
-	const MarmotTest::TempProject project
-	({
-		MarmotTest::TempProjectFile
-		(
-			"LateModule.mmt",
-			"def value = 1;\n"
-			"module Late\n"
-		)
-	});
-
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("LateModule.mmt"));
-	REQUIRE_FALSE(graph_result.HasValue());
-
-	const CompilerError& error = graph_result.Error();
-	MarmotTest::ErrorExpectation expectation;
-	expectation.m_stage = CompilerStage::Module;
-	expectation.m_message_substrings = { "first top-level statement" };
-	RequireErrorMatches(error, expectation);
-}
-
-TEST_CASE("ModuleManager returns a diagnostic for reserved-keyword module names", "[module][graph]")
-{
-	for (const std::string_view keyword : {
-		"Float", "Int", "Byte", "Word", "Text", "Bool", "Unit", "Array", "Never", "Range", "Worker", "Channel",
-		"else", "false", "for", "in", "if", "true", "def", "fn", "as", "import", "foreign", "case", "then", "with", "match",
-		"module", "export", "public", "private", "use", "class", "instance", "where", "type", "alias", "deriving" })
-	{
-		INFO(keyword);
-		const MarmotTest::TempProject project
-		({
-			MarmotTest::TempProjectFile("Invalid.mmt", std::format("module {}\ndef value = 1;\n", keyword))
-		});
-		const MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("Invalid.mmt"));
-		REQUIRE_FALSE(graph_result.HasValue());
-
-		const CompilerError& error = graph_result.Error();
-		MarmotTest::ErrorExpectation expectation;
-		expectation.m_stage = CompilerStage::Module;
-		expectation.m_message_substrings = { "reserved keyword", "cannot be used as a module name" };
-		RequireErrorMatches(error, expectation);
-	}
-}
-
-TEST_CASE("ModuleManager accepts contextual and keyword-prefixed module names", "[module][graph]")
-{
-	for (const std::string_view name : { "ref", "Ref", "from", "moduleName", "ArrayUtil" })
-	{
-		INFO(name);
-		const MarmotTest::TempProject project
-		({
-			MarmotTest::TempProjectFile("Valid.mmt", std::format("module {}\ndef value = 1;\n", name))
-		});
-		const MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("Valid.mmt"));
-		REQUIRE(graph_result.HasValue());
-		CHECK(graph_result->m_module_declarations.at(project.Path("Valid.mmt").string()).ModuleName() == name);
-	}
+	REQUIRE(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports.size() == 2u);
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[0].m_module_name == "Math.Vector");
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[0].m_symbol_name == "add");
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[1].m_module_name == "Math.Vector");
+	CHECK(graph.m_nodes.at(main_file_path.parent_path().string()).m_sources.front().m_use_imports[1].m_symbol_name == "sub");
 }
 
 TEST_CASE("ModuleManager returns a diagnostic for malformed dotted use syntax", "[module][graph]")
@@ -377,14 +240,14 @@ TEST_CASE("ModuleManager returns a diagnostic for malformed dotted use syntax", 
 	({
 		MarmotTest::TempProjectFile
 		(
-			"InvalidUse.mmt",
-			"module Main\n"
+			"InvalidUse/InvalidUse.mmt",
+			"\n"
 			"use Math..{add}\n"
 			"def value = 1;\n"
 		)
 	});
 
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("InvalidUse.mmt"));
+	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("InvalidUse/InvalidUse.mmt"));
 	REQUIRE_FALSE(graph_result.HasValue());
 
 	const CompilerError& error = graph_result.Error();
@@ -411,7 +274,7 @@ TEST_CASE("ModuleManager requires braced use lists without a semicolon", "[modul
 	for (const UseSyntaxCase& test_case : cases)
 	{
 		CAPTURE(test_case.m_statement);
-		const MarmotTest::SourceFixture source(std::format("module Main\n{}\ndef value = 1;\n", test_case.m_statement));
+		const MarmotTest::SourceFixture source(std::format("\n{}\ndef value = 1;\n", test_case.m_statement));
 		MarmotResult::LexerResult tokens = Lexer(std::string(source.SourceCode()), source.FileName()).Lex();
 		REQUIRE(tokens.HasValue());
 		MarmotResult::ModuleManagerResult graph = ModuleManager::GenerateBuildGraph(std::move(tokens).Value(), source.FileName(), source.SourceLines(), CompilationInputs());
@@ -429,18 +292,18 @@ TEST_CASE("ModuleManager returns a diagnostic for import statements without brac
 	({
 		MarmotTest::TempProjectFile
 		(
-			"InvalidImport.mmt",
-			"module Main\n"
+			"InvalidImport/InvalidImport.mmt",
+			"\n"
 			"import IO\n"
 			"def value = 1;\n"
 		)
 	});
 
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("InvalidImport.mmt"));
+	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("InvalidImport/InvalidImport.mmt"));
 	REQUIRE_FALSE(graph_result.HasValue());
 
 	const CompilerError& error = graph_result.Error();
-	CheckDiagnosticLocation(error, std::filesystem::weakly_canonical(project.Path("InvalidImport.mmt")), 2);
+	CheckDiagnosticLocation(error, std::filesystem::weakly_canonical(project.Path("InvalidImport/InvalidImport.mmt")), 2);
 
 	MarmotTest::ErrorExpectation expectation;
 	expectation.m_stage = CompilerStage::Module;
@@ -456,29 +319,29 @@ TEST_CASE("ModuleManager preserves imported child lexer diagnostics across recur
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			"module Main\n"
+			"Main/Main.mmt",
+			"\n"
 			"import { Parent }\n"
 			"def main = fn() -> Int => 0;\n"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Parent.mmt",
-			"module Parent\n"
+			"Parent/Parent.mmt",
+			"\n"
 			"import { Broken }\n"
 			"def value = 1;\n"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"Broken.mmt",
-			"module Broken\n"
+			"Broken/Broken.mmt",
+			"\n"
 			"def value = @;\n"
 		)
 	});
 
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
-	const std::filesystem::path parent_file_path = std::filesystem::weakly_canonical(project.Path("Parent.mmt"));
-	const std::filesystem::path broken_file_path = std::filesystem::weakly_canonical(project.Path("Broken.mmt"));
+	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt"));
+	const std::filesystem::path parent_file_path = std::filesystem::weakly_canonical(project.Path("Parent/Parent.mmt"));
+	const std::filesystem::path broken_file_path = std::filesystem::weakly_canonical(project.Path("Broken/Broken.mmt"));
 
 	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(main_file_path);
 	REQUIRE_FALSE(graph_result.HasValue());
@@ -487,51 +350,7 @@ TEST_CASE("ModuleManager preserves imported child lexer diagnostics across recur
 	CHECK(error.m_stage == CompilerStage::Lexer);
 	CheckDiagnosticLocation(error, broken_file_path, 2);
 	CHECK(error.m_message.find("Invalid character: @") != std::string::npos);
-	CHECK(error.m_location->m_file_name != main_file_path.string());
-	CHECK(error.m_location->m_file_name != parent_file_path.string());
-}
-
-TEST_CASE("ModuleManager preserves imported child module diagnostics across recursive imports", "[module][graph]")
-{
-	const MarmotTest::TempProject project
-	({
-		MarmotTest::TempProjectFile
-		(
-			"Main.mmt",
-			"module Main\n"
-			"import { Parent }\n"
-			"def main = fn() -> Int => 0;\n"
-		),
-		MarmotTest::TempProjectFile
-		(
-			"Parent.mmt",
-			"module Parent\n"
-			"import { Broken }\n"
-			"def value = 1;\n"
-		),
-		MarmotTest::TempProjectFile
-		(
-			"Broken.mmt",
-			"def value = 1;\n"
-		)
-	});
-
-	const std::filesystem::path main_file_path = std::filesystem::weakly_canonical(project.Path("Main.mmt"));
-	const std::filesystem::path parent_file_path = std::filesystem::weakly_canonical(project.Path("Parent.mmt"));
-	const std::filesystem::path broken_file_path = std::filesystem::weakly_canonical(project.Path("Broken.mmt"));
-
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(main_file_path);
-	REQUIRE_FALSE(graph_result.HasValue());
-
-	const CompilerError& error = graph_result.Error();
-	CHECK(error.m_stage == CompilerStage::Module);
-	CheckDiagnosticLocation(error, broken_file_path, 1);
-	MarmotTest::ErrorExpectation expectation;
-	expectation.m_stage = CompilerStage::Module;
-	expectation.m_code = CompilerErrorCode::ModuleDeclarationMissing;
-	expectation.m_message_substrings = { "Module declaration required" };
-	RequireErrorMatches(error, expectation);
-	CHECK(error.m_location->m_file_name != main_file_path.string());
+	CHECK(error.m_location->m_file_name != main_file_path.parent_path().string());
 	CHECK(error.m_location->m_file_name != parent_file_path.string());
 }
 
@@ -541,14 +360,14 @@ TEST_CASE("ModuleManager tags unresolved imports with a stable diagnostic code",
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			"module Main\n"
+			"Main/Main.mmt",
+			"\n"
 			"import { Missing }\n"
 			"def main = fn() -> Int => 0;\n"
 		)
 	});
 
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("Main.mmt"));
+	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("Main/Main.mmt"));
 	REQUIRE_FALSE(graph_result.HasValue());
 
 	MarmotTest::ErrorExpectation expectation;
@@ -559,59 +378,34 @@ TEST_CASE("ModuleManager tags unresolved imports with a stable diagnostic code",
 	RequireErrorMatches(graph_result.Error(), expectation);
 }
 
-TEST_CASE("ModuleManager checks a named import against the source declaration", "[module][graph]")
-{
-	const MarmotTest::TempProject project
-	({
-		MarmotTest::TempProjectFile
-		(
-			"Main.mmt",
-			"module Main\n"
-			"import { Library }\n"
-			"def main = fn() -> Int => 0;\n"
-		),
-		MarmotTest::TempProjectFile("Library.mmt", "module Other\n")
-	});
-
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("Main.mmt"));
-	REQUIRE_FALSE(graph_result.HasValue());
-
-	MarmotTest::ErrorExpectation expectation;
-	expectation.m_stage = CompilerStage::Module;
-	expectation.m_code = CompilerErrorCode::ModuleImportResolutionFailed;
-	expectation.m_line = 2;
-	expectation.m_message_substrings = { "Import 'Library'", "declares module 'Other'" };
-	RequireErrorMatches(graph_result.Error(), expectation);
-}
-
 TEST_CASE("ModuleManager tags circular dependencies with a stable diagnostic code", "[module][graph]")
 {
 	const MarmotTest::TempProject project
 	({
 		MarmotTest::TempProjectFile
 		(
-			"Main.mmt",
-			"module Main\n"
+			"Main/Main.mmt",
+			"\n"
 			"import { A }\n"
 			"def main = fn() -> Int => 0;\n"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"A.mmt",
-			"module A\n"
+			"A/A.mmt",
+			"\n"
 			"import { B }\n"
 			"def value = 1;\n"
 		),
 		MarmotTest::TempProjectFile
 		(
-			"B.mmt",
-			"module B\n"
+			"B/B.mmt",
+			"\n"
 			"import { A }\n"
 			"def value = 2;\n"
 		)
 	});
 
-	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("Main.mmt"));
+	MarmotResult::Result<BuildGraph> graph_result = GenerateBuildGraphFromFile(project.Path("Main/Main.mmt"));
 	REQUIRE_FALSE(graph_result.HasValue());
 
 	MarmotTest::ErrorExpectation expectation;
@@ -625,56 +419,56 @@ TEST_CASE("Discovery names each cycle at the import that closes it", "[module][d
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Main.mmt", "module Main\nimport { A }\n"),
-		MarmotTest::TempProjectFile("A.mmt", "module A\nimport { B }\n"),
-		MarmotTest::TempProjectFile("B.mmt", "module B\nimport { C }\n")
+		MarmotTest::TempProjectFile("Main/Main.mmt", "\nimport { A }\n"),
+		MarmotTest::TempProjectFile("A/A.mmt", "\nimport { B }\n"),
+		MarmotTest::TempProjectFile("B/B.mmt", "\nimport { C }\n")
 	});
 	std::string chain = "B -> C -> B";
 
 	SECTION("A nested cycle starts at its nearest ancestor")
 	{
-		static_cast<void>(project.WriteSourceFile("C.mmt", "module C\nimport { B }\n"));
+		static_cast<void>(project.WriteSourceFile("C/C.mmt", "\nimport { B }\n"));
 	}
 	SECTION("A cycle through the entry starts at the entry")
 	{
-		static_cast<void>(project.WriteSourceFile("C.mmt", "module C\nimport { Main }\n"));
+		static_cast<void>(project.WriteSourceFile("C/C.mmt", "\nimport { Main }\n"));
 		chain = "Main -> A -> B -> C -> Main";
 	}
 	SECTION("A self import is a cycle of one module")
 	{
-		static_cast<void>(project.WriteSourceFile("C.mmt", "module C\nimport { C }\n"));
+		static_cast<void>(project.WriteSourceFile("C/C.mmt", "\nimport { C }\n"));
 		chain = "C -> C";
 	}
 
-	MarmotResult::ModuleManagerResult graph = GenerateBuildGraphFromFile(project.Path("Main.mmt"));
+	MarmotResult::ModuleManagerResult graph = GenerateBuildGraphFromFile(project.Path("Main/Main.mmt"));
 	REQUIRE(!graph.HasValue());
 	REQUIRE(graph.Error().m_code == CompilerErrorCode::ModuleCircularDependency);
 	CHECK(graph.Error().m_message == std::format("Import cycle: {}.", chain));
-	CheckDiagnosticLocation(graph.Error(), std::filesystem::weakly_canonical(project.Path("C.mmt")), 2);
+	CheckDiagnosticLocation(graph.Error(), std::filesystem::weakly_canonical(project.Path("C/C.mmt")), 2);
 }
 
 TEST_CASE("Discovery preserves cycle error precedence within and after its owning module", "[module][discovery]")
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Main.mmt", "module Main\nimport { A }\n"),
-		MarmotTest::TempProjectFile("A.mmt", "module A\nimport { B }\n"),
-		MarmotTest::TempProjectFile("B.mmt", "module B\nimport { A }\n")
+		MarmotTest::TempProjectFile("Main/Main.mmt", "\nimport { A }\n"),
+		MarmotTest::TempProjectFile("A/A.mmt", "\nimport { B }\n"),
+		MarmotTest::TempProjectFile("B/B.mmt", "\nimport { A }\n")
 	});
 	CompilerErrorCode code = CompilerErrorCode::ModuleCircularDependency;
-	std::filesystem::path file = project.Path("B.mmt");
+	std::filesystem::path file = project.Path("B/B.mmt");
 	SECTION("An error inside the cycle's owner takes precedence")
 	{
-		static_cast<void>(project.WriteSourceFile("A.mmt", "module A\nimport { B, Missing }\n"));
+		static_cast<void>(project.WriteSourceFile("A/A.mmt", "\nimport { B, Missing }\n"));
 		code = CompilerErrorCode::ModuleImportResolutionFailed;
-		file = project.Path("A.mmt");
+		file = project.Path("A/A.mmt");
 	}
 	SECTION("An error after the cycle's owner does not take precedence")
 	{
-		static_cast<void>(project.WriteSourceFile("Main.mmt", "module Main\nimport { A, Missing }\n"));
+		static_cast<void>(project.WriteSourceFile("Main/Main.mmt", "\nimport { A, Missing }\n"));
 	}
 
-	MarmotResult::ModuleManagerResult graph = GenerateBuildGraphFromFile(project.Path("Main.mmt"));
+	MarmotResult::ModuleManagerResult graph = GenerateBuildGraphFromFile(project.Path("Main/Main.mmt"));
 	REQUIRE(!graph.HasValue());
 	REQUIRE(graph.Error().m_code == code);
 	CheckDiagnosticLocation(graph.Error(), std::filesystem::weakly_canonical(file), 2);
@@ -684,30 +478,30 @@ TEST_CASE("Discovery retains shared and duplicate import edges once", "[module][
 {
 	const MarmotTest::TempProject project
 	({
-		MarmotTest::TempProjectFile("Main.mmt", "module Main\nimport { Left, Right, Left }\n"),
-		MarmotTest::TempProjectFile("Left.mmt", "module Left\nimport { Shared }\n"),
-		MarmotTest::TempProjectFile("Right.mmt", "module Right\nimport { Shared, Left }\n"),
-		MarmotTest::TempProjectFile("Shared.mmt", "module Shared\npublic export { Value }\ndef Value = 1;\n")
+		MarmotTest::TempProjectFile("Main/Main.mmt", "\nimport { Left, Right, Left }\n"),
+		MarmotTest::TempProjectFile("Left/Left.mmt", "\nimport { Shared }\n"),
+		MarmotTest::TempProjectFile("Right/Right.mmt", "\nimport { Shared, Left }\n"),
+		MarmotTest::TempProjectFile("Shared/Shared.mmt", "\nexport { Value }\ndef Value = 1;\n")
 	});
-	const std::string main = std::filesystem::weakly_canonical(project.Path("Main.mmt")).string();
-	const std::string left = std::filesystem::weakly_canonical(project.Path("Left.mmt")).string();
-	const std::string right = std::filesystem::weakly_canonical(project.Path("Right.mmt")).string();
-	const std::string shared = std::filesystem::weakly_canonical(project.Path("Shared.mmt")).string();
+	const std::string main = std::filesystem::weakly_canonical(project.Path("Main/Main.mmt")).string();
+	const std::string left = std::filesystem::weakly_canonical(project.Path("Left/Left.mmt")).string();
+	const std::string right = std::filesystem::weakly_canonical(project.Path("Right/Right.mmt")).string();
+	const std::string shared = std::filesystem::weakly_canonical(project.Path("Shared/Shared.mmt")).string();
 	MarmotResult::ModuleManagerResult graph = GenerateBuildGraphFromFile(main);
 	REQUIRE(graph.HasValue());
 	REQUIRE(graph->m_nodes.size() == 4u);
 	REQUIRE(graph->m_module_declarations.size() == 4u);
-	REQUIRE(graph->m_nodes.at(main).m_dependencies == std::vector<ModuleName>{ ModuleName::Parse("Left").Value(), ModuleName::Parse("Right").Value() });
-	REQUIRE(graph->m_nodes.at(right).m_dependencies == std::vector<ModuleName>{ ModuleName::Parse("Shared").Value(), ModuleName::Parse("Left").Value() });
-	REQUIRE(graph->m_module_declarations.at(shared).HasExport("Value"));
-	REQUIRE(graph->GetCompilationTiers() == std::vector<std::vector<std::string>>{ { shared }, { left }, { right }, { main } });
+	REQUIRE(graph->m_nodes.at(std::filesystem::path(main).parent_path().string()).m_dependencies == std::vector<ModuleName>{ ModuleName::Parse("Left").Value(), ModuleName::Parse("Right").Value() });
+	REQUIRE(graph->m_nodes.at(std::filesystem::path(right).parent_path().string()).m_dependencies == std::vector<ModuleName>{ ModuleName::Parse("Shared").Value(), ModuleName::Parse("Left").Value() });
+	REQUIRE(graph->m_module_declarations.at(std::filesystem::path(shared).parent_path().string()).HasExport("Value"));
+	REQUIRE(graph->GetCompilationTiers() == std::vector<std::vector<std::string>>{ { std::filesystem::path(shared).parent_path().string() }, { std::filesystem::path(left).parent_path().string() }, { std::filesystem::path(right).parent_path().string() }, { std::filesystem::path(main).parent_path().string() } });
 }
 
 TEST_CASE("Compiler tags missing exported symbols with a stable module diagnostic code", "[module][graph]")
 {
 	const std::string source_code =
-		R"(module MissingExport
-public export { missing }
+		R"(
+export { missing }
 def main = fn() -> Int => 0;
 )";
 

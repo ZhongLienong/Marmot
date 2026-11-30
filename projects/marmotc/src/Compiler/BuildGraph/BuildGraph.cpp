@@ -117,3 +117,32 @@ std::vector<std::vector<std::string>> BuildGraph::GetCompilationTiers() const
 {
 	return BuildTierList(GroupByLevel(ComputeLevels(BuildDependencyGraph(*this))));
 }
+
+std::vector<ModuleName> BuildGraph::GetInitializationOrder() const
+{
+	DependencyGraph graph = BuildDependencyGraph(*this);
+	std::map<ModuleName, std::string> ready;
+	for (const auto& [directory, count] : graph.m_in_degrees)
+	{
+		if (count == 0)
+		{
+			ready.emplace(m_nodes.at(directory).m_name, directory);
+		}
+	}
+
+	std::vector<ModuleName> order;
+	order.reserve(m_nodes.size());
+	while (!ready.empty())
+	{
+		const auto node = ready.extract(ready.begin());
+		order.push_back(node.key());
+		for (const std::string& dependent : graph.m_dependents.at(node.mapped()))
+		{
+			if (--graph.m_in_degrees.at(dependent) == 0)
+			{
+				ready.emplace(m_nodes.at(dependent).m_name, dependent);
+			}
+		}
+	}
+	return order;
+}

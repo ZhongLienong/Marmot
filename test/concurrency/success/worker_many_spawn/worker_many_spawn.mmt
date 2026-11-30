@@ -1,0 +1,46 @@
+
+import { Concurrency, Option }
+
+import { IO }
+use IO.
+{
+    PrintLine
+}
+
+def IdentityWorker = fn(ch: Channel<Int>, val: Int) -> Int =>
+{
+    Concurrency::Send(ch, val);
+    0
+};
+
+def n = 16;
+
+def ch: Channel<Int> = Concurrency::MakeChannel(n);
+
+// Spawning is an effect, so `for` still suits it.
+for i in 0..1..n
+{
+    def _w = Concurrency::Spawn((ch, i), IdentityWorker);
+};
+
+// Receiving accumulates, so it becomes a tail-recursive helper.
+def Collect = fn(source: Channel<Int>, j: Int, sum: Int, limit: Int) -> Int => if j >= limit
+then sum
+else Collect
+(
+    source,
+    j + 1,
+    sum + (Option::OptionUnwrapOrPanic(Concurrency::Receive(source), "Channel closed")),
+    limit
+);
+
+def sum = Collect(ch, 0, 0, n);
+
+PrintLine("count=" ++ (n as Text));
+PrintLine("sum=" ++ (sum as Text));
+PrintLine("expected=" ++ (((n * (n - 1)) / 2) as Text));
+PrintLine("match=" ++ (if sum == ((n * (n - 1)) / 2)
+then "true"
+else "false"));
+
+Concurrency::Close(ch);

@@ -1,6 +1,0 @@
-Compilation failed :(
-Parser Error at test/match/failure/record_pattern_field_without_pattern.mmt:14
-   |
-14 |     case Point { x, .. } => x;
-   |                   ^ Expected '=' after the field name; a record pattern names each field as 'field = pattern'.
-   |

@@ -1,9 +1,0 @@
-module SpawnRefCapture
-import { Concurrency }
-
-def Start = fn(value: Int) -> Worker<Int> => {
-    def cell = ref value;
-    Concurrency::Spawn((), fn() -> Int => *cell)
-};
-
-Start(10);

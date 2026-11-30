@@ -76,19 +76,19 @@ fn greeter_project(name: &str) -> Project {
     let project = Project::new(name);
     project.write(
         "project.marmot",
-        "# The greeting app.\n[project]\nname = \"Greet\"\nentry = \"src/Main.mmt\"\nmarmot_path = [\"registry\"]\nregistries = []\n\n[dependencies]\nGreeter = \"^1.0.0\"\n",
+        "# The greeting app.\n[project]\nname = \"Greet\"\nentry = \"src/Main\"\nmarmot_path = [\"registry\"]\nregistries = []\n\n[dependencies]\nGreeter = \"^1.0.0\"\n",
     );
     project.write(
-        "src/Main.mmt",
-        "module Main\n\nimport\n{\n    IO,\n    Greeter,\n}\n\nIO::PrintLine(Greeter::Hello(\"plan\"));\n",
+        "src/Main/Main.mmt",
+        "\n\nimport\n{\n    IO,\n    Greeter,\n}\n\nIO::PrintLine(Greeter::Hello(\"plan\"));\n",
     );
     project.write(
         "registry/Greeter/package.marmot",
-        "[package]\nname = \"Greeter\"\nversion = \"1.2.0\"\n\n[package.modules]\nmain = \"Greeter.mmt\"\nexports = [\"Greeter\"]\n\n[dependencies]\nPunctuation = \"^1.0.0\"\n",
+        "[package]\nname = \"Greeter\"\nversion = \"1.2.0\"\n\n[package.modules]\nmain = \"Greeter\"\nexports = [\"Greeter\"]\n\n[dependencies]\nPunctuation = \"^1.0.0\"\n",
     );
     project.write(
-        "registry/Greeter/Greeter.mmt",
-        "module Greeter\npublic export { Hello }\n\nimport { Punctuation }\n\ndef Hello = fn(name: Text) -> Text => \"hello, \" ++ name ++ Punctuation::Mark();\n",
+        "registry/Greeter/Greeter/Greeter.mmt",
+        "\nexport { Hello }\n\nimport { Punctuation }\n\ndef Hello = fn(name: Text) -> Text => \"hello, \" ++ name ++ Punctuation::Mark();\n",
     );
     project.write(
         "registry/Greeter/docs/notes.txt",
@@ -100,11 +100,11 @@ fn greeter_project(name: &str) -> Project {
     );
     project.write(
         "registry/Punctuation/package.marmot",
-        "[package]\nname = \"Punctuation\"\nversion = \"1.0.0\"\n\n[package.modules]\nmain = \"Punctuation.mmt\"\nexports = [\"Punctuation\"]\n",
+        "[package]\nname = \"Punctuation\"\nversion = \"1.0.0\"\n\n[package.modules]\nmain = \"Punctuation\"\nexports = [\"Punctuation\"]\n",
     );
     project.write(
-        "registry/Punctuation/Punctuation.mmt",
-        "module Punctuation\npublic export { Mark }\n\ndef Mark = fn() -> Text => \"!\";\n",
+        "registry/Punctuation/Punctuation/Punctuation.mmt",
+        "\nexport { Mark }\n\ndef Mark = fn() -> Text => \"!\";\n",
     );
     project.write(
         "registry/Shout/package.marmot",
@@ -291,10 +291,10 @@ fn install_resolves_vendors_and_locks() {
     assert_eq!(
         files_under(&project.path("packages")),
         vec![
-            "Greeter-1.2.0/Greeter.mmt",
+            "Greeter-1.2.0/Greeter/Greeter.mmt",
             "Greeter-1.2.0/docs/notes.txt",
             "Greeter-1.2.0/package.marmot",
-            "Punctuation-1.0.0/Punctuation.mmt",
+            "Punctuation-1.0.0/Punctuation/Punctuation.mmt",
             "Punctuation-1.0.0/package.marmot",
         ]
     );
@@ -410,14 +410,14 @@ fn run_check_build_and_the_plan_handoff() {
     assert_eq!(text(&succeeded(&direct).stdout), "hello, plan!\n");
 
     // Without the plan, the compiler knows nothing of the project's packages.
-    let bare = marmotc(&compiler, &project.0, &["check", "src/Main.mmt"]);
+    let bare = marmotc(&compiler, &project.0, &["check", "src/Main/Main.mmt"]);
     assert!(!bare.status.success());
     assert!(text(&bare.stderr).contains("Could not resolve import: Greeter"));
 
     let checked = marmot(
         &compiler,
         &project.0,
-        &["check", "src/Main.mmt", "--format", "json"],
+        &["check", "src/Main/Main.mmt", "--format", "json"],
     );
     let report: serde_json::Value = serde_json::from_slice(&succeeded(&checked).stdout).unwrap();
     assert_eq!(report["success"], serde_json::Value::Bool(true));
@@ -439,13 +439,13 @@ fn an_installed_tool_uses_its_siblings_and_installed_prelude() {
     std::fs::copy(vm(&compiler), bin.join(format!("marmotvm{suffix}"))).unwrap();
     std::fs::copy(stdlib(&compiler), bin.join(stdlib_name())).unwrap();
     project.write(
-        "install/MarmotPrelude/Installed.mmt",
-        "module Installed\npublic export { Value }\ndef Value = 42;\n",
+        "install/MarmotPrelude/Installed/Installed.mmt",
+        "\nexport { Value }\ndef Value = 42;\n",
     );
-    project.write("Main.mmt", "module Main\nimport { Installed }\nforeign \"MARMOT_FFI_Print\" Print : fn(Text) -> Unit from \"marmotstdlib\";\nPrint(Installed::Value as Text);\n");
+    project.write("Main/Main.mmt", "\nimport { Installed }\nforeign \"MARMOT_FFI_Print\" Print : fn(Text) -> Unit from \"marmotstdlib\";\nPrint(Installed::Value as Text);\n");
     let invoke = |command| {
         Command::new(&tool)
-            .args([command, "Main.mmt"])
+            .args([command, "Main/Main.mmt"])
             .current_dir(&project.0)
             .env_remove("MARMOTC")
             .env_remove("MARMOTVM")
@@ -467,7 +467,7 @@ fn an_installed_tool_uses_its_siblings_and_installed_prelude() {
 fn a_compile_error_comes_back_with_the_compilers_exit_status() {
     let Some(compiler) = compiler() else { return };
     let project = greeter_project("error");
-    project.write("src/Main.mmt", "module Main\ndef broken = ;\n");
+    project.write("src/Main/Main.mmt", "\ndef broken = ;\n");
 
     let checked = marmot(&compiler, &project.0, &["check"]);
     assert!(!checked.status.success());
@@ -489,50 +489,54 @@ fn check_json(
         .unwrap();
     let report: serde_json::Value = serde_json::from_slice(&output.stdout)
         .unwrap_or_else(|_| panic!("{}{}", text(&output.stdout), text(&output.stderr)));
-    assert!(output.status.success(), "{report}");
     report
 }
 
 #[test]
-fn the_project_source_directory_wins_over_marmot_path() {
+fn duplicate_module_names_in_the_project_and_marmot_path_are_ambiguous() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("precedence");
-    // If MARMOT_PATH won, Support::Value would not be callable.
     project.write(
-        "external/Support.mmt",
-        "module Support\npublic export { Value }\ndef Value = 7;\n",
+        "external/Support/Support.mmt",
+        "\nexport { Value }\ndef Value = 7;\n",
     );
     project.write(
         "App/project.marmot",
         "[project]\nname = \"App\"\nsource_dir = \"src\"\n",
     );
     project.write(
-        "App/src/Support.mmt",
-        "module Support\npublic export { Value }\ndef Value = fn() -> Int => 41;\n",
+        "App/src/Support/Support.mmt",
+        "\nexport { Value }\ndef Value = fn() -> Int => 41;\n",
     );
     project.write(
-        "App/src/Main.mmt",
-        "module Main\nimport { Support }\ndef main = fn() -> Int => Support::Value();\n",
+        "App/src/Main/Main.mmt",
+        "\nimport { Support }\ndef main = fn() -> Int => Support::Value();\n",
     );
 
     let report = check_json(
         &compiler,
         &project,
-        "App/src/Main.mmt",
+        "App/src/Main/Main.mmt",
         &project.path("external"),
     );
-    assert_eq!(report["report"]["errors"], serde_json::json!([]));
+    assert_eq!(report["success"], false, "{report}");
+    assert_eq!(report["report"]["errors"][0]["code"], "ModuleImportResolutionFailed");
+    assert_eq!(
+        report["report"]["errors"][0]["message"],
+        "Import 'Support' matches more than one module directory."
+    );
 
     // A project.marmot beside a package.marmot wins over it.
+    std::fs::remove_file(project.path("external/Support/Support.mmt")).unwrap();
     project.write("App/package.marmot", "[project]\nsource_dir = \"pkgsrc\"\n");
     project.write(
-        "App/pkgsrc/Support.mmt",
-        "module Support\npublic export { Value }\ndef Value = 5;\n",
+        "App/pkgsrc/Support/Support.mmt",
+        "\nexport { Value }\ndef Value = 5;\n",
     );
     let report = check_json(
         &compiler,
         &project,
-        "App/src/Main.mmt",
+        "App/src/Main/Main.mmt",
         &project.path("external"),
     );
     assert_eq!(report["report"]["errors"], serde_json::json!([]));
@@ -544,23 +548,23 @@ fn named_project_and_package_roots_resolve_their_declared_modules() {
     let project = Project::new("module-namespaces");
     project.write(
         "project.marmot",
-        "[project]\nentry = \"src/Main.mmt\"\nmodule_namespace = \"App\"\nmarmot_path = [\"registry\"]\nregistries = []\n\n[dependencies]\nGreeter = \"^1.0.0\"\n",
+        "[project]\nentry = \"src/Main\"\nmodule_namespace = \"App\"\nmarmot_path = [\"registry\"]\nregistries = []\n\n[dependencies]\nGreeter = \"^1.0.0\"\n",
     );
     project.write(
-        "src/Main.mmt",
-        "module App.Main\nimport { App.Helpers, Greeter.Message, IO }\nIO::PrintLine(App.Helpers::Prefix ++ Greeter.Message::Greeting);\n",
+        "src/Main/Main.mmt",
+        "\nimport { App.Helpers, Greeter.Message, IO }\nIO::PrintLine(App.Helpers::Prefix ++ Greeter.Message::Greeting);\n",
     );
     project.write(
-        "src/Helpers.mmt",
-        "module App.Helpers\npublic export { Prefix }\ndef Prefix = \"Hello, \";\n",
+        "src/Helpers/Helpers.mmt",
+        "\nexport { Prefix }\ndef Prefix = \"Hello, \";\n",
     );
     project.write(
         "registry/Greeter/package.marmot",
         "[package]\nname = \"Greeter\"\nversion = \"1.0.0\"\nmodule_namespace = \"Greeter\"\n",
     );
     project.write(
-        "registry/Greeter/Message.mmt",
-        "module Greeter.Message\npublic export { Greeting }\ndef Greeting = \"Marmot!\";\n",
+        "registry/Greeter/Message/Message.mmt",
+        "\nexport { Greeting }\ndef Greeting = \"Marmot!\";\n",
     );
     let output = marmot(&compiler, &project.0, &["run"]);
     assert!(output.status.success(), "{}", text(&output.stderr));
@@ -572,23 +576,26 @@ fn a_package_manifest_with_a_project_table_is_a_project() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("fallback");
     project.write(
-        "external/Support.mmt",
-        "module Support\npublic export { Value }\ndef Value = 0;\n",
-    );
-    project.write("Lib/package.marmot", "[project]\nsource_dir = \"libsrc\"\n");
-    project.write(
-        "Lib/libsrc/Support.mmt",
-        "module Support\npublic export { Value }\ndef Value = fn() -> Int => 99;\n",
+        "external/Support/Support.mmt",
+        "\nexport { Value }\ndef Value = 0;\n",
     );
     project.write(
-        "Lib/libsrc/Main.mmt",
-        "module Main\nimport { Support }\ndef main = fn() -> Int => Support::Value();\n",
+        "Lib/package.marmot",
+        "[project]\nsource_dir = \"libsrc\"\nmodule_namespace = \"Lib\"\n",
+    );
+    project.write(
+        "Lib/libsrc/Support/Support.mmt",
+        "\nexport { Value }\ndef Value = fn() -> Int => 99;\n",
+    );
+    project.write(
+        "Lib/libsrc/Main/Main.mmt",
+        "\nimport { Lib.Support }\ndef main = fn() -> Int => Lib.Support::Value();\n",
     );
 
     let report = check_json(
         &compiler,
         &project,
-        "Lib/libsrc/Main.mmt",
+        "Lib/libsrc/Main/Main.mmt",
         &project.path("external"),
     );
     assert_eq!(report["report"]["errors"], serde_json::json!([]));
@@ -608,11 +615,11 @@ fn init_scaffolds_projects_and_packages() {
     assert!(text(&succeeded(&created).stdout).starts_with("Initialized Marmot project at "));
     assert_eq!(
         project.read("CliProject/project.marmot"),
-        "[project]\nname = \"CliProject\"\nentry = \"src/Main.mmt\"\nsource_dir = \"src\"\npackages_dir = \"packages\"\nprelude_dir = \"MarmotPrelude\"\n\n[test]\ndir = \"test\"\ntimeout_ms = 30000\n"
+        "[project]\nname = \"CliProject\"\nentry = \"src/Main\"\nsource_dir = \"src\"\npackages_dir = \"packages\"\nprelude_dir = \"MarmotPrelude\"\n\n[test]\ndir = \"test\"\ntimeout_ms = 30000\n"
     );
     assert_eq!(
-        project.read("CliProject/src/Main.mmt"),
-        "module Main\n\nimport { IO }\n\nIO::PrintLine(\"Hello from CliProject\");\n"
+        project.read("CliProject/src/Main/Main.mmt"),
+        "import { IO }\n\nIO::PrintLine(\"Hello from CliProject\")\n"
     );
     assert!(
         project.path("CliProject/packages").is_dir() && project.path("CliProject/test").is_dir()
@@ -643,7 +650,7 @@ fn init_scaffolds_projects_and_packages() {
     assert_eq!(payload["kind"], "package");
     let manifest = project.read("CliPackage/package.marmot");
     assert!(
-        manifest.contains("main = \"Package123_demo.mmt\""),
+        manifest.contains("module_namespace = \"Package123_demo\""),
         "{manifest}"
     );
     assert!(
@@ -659,15 +666,15 @@ fn test_runs_the_projects_tests_with_its_packages() {
     let project = greeter_project("test");
     project.write(
         "project.marmot",
-        "[project]\nentry = \"src/Main.mmt\"\nmarmot_path = [\"registry\"]\n\n[dependencies]\nGreeter = \"^1.0.0\"\n\n[test]\ndir = \"checks\"\ntimeout_ms = 2000\n",
+        "[project]\nentry = \"src/Main\"\nmarmot_path = [\"registry\"]\n\n[dependencies]\nGreeter = \"^1.0.0\"\n\n[test]\ndir = \"checks\"\ntimeout_ms = 2000\n",
     );
     project.write(
-        "checks/greets.mmt",
-        "module Greets\nimport { Greeter }\ndef main = fn() -> Int => 0;\ndef greeting = Greeter::Hello(\"test\");\n",
+        "checks/greets/greets.mmt",
+        "\nimport { Greeter }\ndef main = fn() -> Int => 0;\ndef greeting = Greeter::Hello(\"test\");\n",
     );
     project.write(
-        "checks/hangs.mmt",
-        "module Hangs\ndef Spin = fn(n: Int) -> Int => Spin(n + 1);\nSpin(0);\n",
+        "checks/hangs/hangs.mmt",
+        "\ndef Spin = fn(n: Int) -> Int => Spin(n + 1);\nSpin(0);\n",
     );
 
     let tested = marmot(&compiler, &project.0, &["test", "--format", "json"]);
@@ -678,7 +685,7 @@ fn test_runs_the_projects_tests_with_its_packages() {
     assert_eq!(payload["summary"]["passed"], 1, "{payload}");
     assert_eq!(payload["summary"]["timedOut"], 1, "{payload}");
 
-    let one = marmot(&compiler, &project.0, &["test", "--test", "greets.mmt"]);
+    let one = marmot(&compiler, &project.0, &["test", "--test", "greets/greets.mmt"]);
     succeeded(&one);
 }
 
@@ -686,15 +693,15 @@ fn test_runs_the_projects_tests_with_its_packages() {
 fn fmt_is_the_compilers() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("fmt");
-    project.write("Main.mmt", "module Main\ndef   main = fn() -> Int => 0;\n");
+    project.write("Main/Main.mmt", "\ndef   main = fn() -> Int => 0;\n");
 
-    let checked = marmot(&compiler, &project.0, &["fmt", "Main.mmt", "--check"]);
-    let direct = marmotc(&compiler, &project.0, &["fmt", "Main.mmt", "--check"]);
+    let checked = marmot(&compiler, &project.0, &["fmt", "Main/Main.mmt", "--check"]);
+    let direct = marmotc(&compiler, &project.0, &["fmt", "Main/Main.mmt", "--check"]);
     assert_eq!(checked.status.code(), direct.status.code());
     assert!(!checked.status.success());
 
-    succeeded(&marmot(&compiler, &project.0, &["fmt", "Main.mmt", "-w"]));
-    succeeded(&marmot(&compiler, &project.0, &["fmt", "Main.mmt", "--check"]));
+    succeeded(&marmot(&compiler, &project.0, &["fmt", "Main/Main.mmt", "-w"]));
+    succeeded(&marmot(&compiler, &project.0, &["fmt", "Main/Main.mmt", "--check"]));
 }
 
 #[test]
@@ -702,34 +709,34 @@ fn fmt_without_a_path_formats_the_project_but_not_other_peoples_code() {
     let Some(compiler) = compiler() else { return };
     let project = greeter_project("fmt-project");
     succeeded(&marmot(&compiler, &project.0, &["install"]));
-    let messy = "module Main\ndef   main = fn() -> Int => 0;\n";
-    project.write("src/Main.mmt", messy);
-    project.write("test/Smoke.mmt", messy);
+    let messy = "\ndef   main = fn() -> Int => 0;\n";
+    project.write("src/Main/Main.mmt", messy);
+    project.write("test/Smoke/Smoke.mmt", messy);
     project.write(".hidden/Skip.mmt", messy);
-    project.write("registry/Punctuation/Extra.mmt", messy);
-    project.write("MarmotPrelude/Extra.mmt", messy);
-    let installed = project.read("packages/Greeter-1.2.0/Greeter.mmt");
+    project.write("registry/Punctuation/Extra/Extra.mmt", messy);
+    project.write("MarmotPrelude/Extra/Extra.mmt", messy);
+    let installed = project.read("packages/Greeter-1.2.0/Greeter/Greeter.mmt");
     project.write(
-        "packages/Greeter-1.2.0/Greeter.mmt",
+        "packages/Greeter-1.2.0/Greeter/Greeter.mmt",
         &(installed.clone() + "def   x = 1;\n"),
     );
 
     let checked = marmot(&compiler, &project.0, &["fmt", "--check"]);
     assert!(!checked.status.success());
     assert_eq!(
-        project.read("src/Main.mmt"),
+        project.read("src/Main/Main.mmt"),
         messy,
         "--check must not write"
     );
 
     succeeded(&marmot(&compiler, &project.path("src"), &["fmt"]));
-    assert_ne!(project.read("src/Main.mmt"), messy);
-    assert_ne!(project.read("test/Smoke.mmt"), messy);
+    assert_ne!(project.read("src/Main/Main.mmt"), messy);
+    assert_ne!(project.read("test/Smoke/Smoke.mmt"), messy);
     assert_eq!(project.read(".hidden/Skip.mmt"), messy);
-    assert_eq!(project.read("MarmotPrelude/Extra.mmt"), messy);
-    assert_eq!(project.read("registry/Punctuation/Extra.mmt"), messy);
+    assert_eq!(project.read("MarmotPrelude/Extra/Extra.mmt"), messy);
+    assert_eq!(project.read("registry/Punctuation/Extra/Extra.mmt"), messy);
     assert_eq!(
-        project.read("packages/Greeter-1.2.0/Greeter.mmt"),
+        project.read("packages/Greeter-1.2.0/Greeter/Greeter.mmt"),
         installed + "def   x = 1;\n"
     );
     succeeded(&marmot(&compiler, &project.0, &["fmt", "--check"]));
@@ -740,25 +747,25 @@ fn fmt_uses_symmetrical_parentheses_for_large_calls() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("fmt-large-calls");
     project.write(
-        "Main.mmt",
+        "Main/Main.mmt",
         concat!(
-            "module Main\n",
+            "\n",
             "def Apply=fn(f:fn(Int)->Int,value:Int)->Int=>f(value);\n",
             "def result=Apply(fn(value:Int)->Int=>{def doubled=value*2;doubled+1},2);\n",
             "def small=Apply(fn(value:Int)->Int=>value+1,2);\n",
         ),
     );
-    succeeded(&marmot(&compiler, &project.0, &["fmt", "Main.mmt", "-w"]));
-    let formatted = project.read("Main.mmt");
+    succeeded(&marmot(&compiler, &project.0, &["fmt", "Main/Main.mmt", "-w"]));
+    let formatted = project.read("Main/Main.mmt");
     assert!(formatted.contains("def result = Apply\n(\n    fn(value: Int) -> Int => {\n"));
     assert!(formatted.contains("    },\n    2\n);\n"));
     assert!(formatted.contains("def small = Apply(fn(value: Int) -> Int => value + 1, 2);"));
     succeeded(&marmot(
         &compiler,
         &project.0,
-        &["fmt", "Main.mmt", "--check"],
+        &["fmt", "Main/Main.mmt", "--check"],
     ));
-    succeeded(&marmot(&compiler, &project.0, &["check", "Main.mmt"]));
+    succeeded(&marmot(&compiler, &project.0, &["check", "Main/Main.mmt"]));
 }
 
 #[test]
@@ -766,14 +773,14 @@ fn run_in_json_reports_the_builds_warnings_and_the_runs_errors() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("run-json");
     project.write(
-        "Main.mmt",
-        "module Main\nimport { IO }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"before\");\ndef xs = [1];\nIO::PrintLine((xs[3]) as Text);\n",
+        "Main/Main.mmt",
+        "\nimport { IO }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"before\");\ndef xs = [1];\nIO::PrintLine((xs[3]) as Text);\n",
     );
 
     let ran = marmot(
         &compiler,
         &project.0,
-        &["run", "Main.mmt", "--format", "json"],
+        &["run", "Main/Main.mmt", "--format", "json"],
     );
     assert!(!ran.status.success());
     let payload: serde_json::Value = serde_json::from_slice(&ran.stdout)
@@ -787,11 +794,11 @@ fn run_in_json_reports_the_builds_warnings_and_the_runs_errors() {
     assert!(!project.path("target").exists());
     assert!(!project.path("Main.mmc").exists());
 
-    project.write("Broken.mmt", "module Broken\ndef broken = ;\n");
+    project.write("Broken/Broken.mmt", "\ndef broken = ;\n");
     let broken = marmot(
         &compiler,
         &project.0,
-        &["run", "Broken.mmt", "--format", "json"],
+        &["run", "Broken/Broken.mmt", "--format", "json"],
     );
     let payload: serde_json::Value = serde_json::from_slice(&broken.stdout).unwrap();
     assert_eq!(payload["command"], "run");
@@ -817,11 +824,11 @@ fn run_hands_the_vm_a_packages_native_library() {
     let project = Project::new("run-native");
     project.write(
         "project.marmot",
-        "[project]\nentry = \"src/Main.mmt\"\nmarmot_path = [\"registry\"]\n\n[dependencies]\nNative = \"^1.0.0\"\n",
+        "[project]\nentry = \"src/Main\"\nmarmot_path = [\"registry\"]\n\n[dependencies]\nNative = \"^1.0.0\"\n",
     );
     project.write(
-        "src/Main.mmt",
-        "module Main\nimport { IO, Native }\nIO::PrintLine((Native::Answer()) as Text);\n",
+        "src/Main/Main.mmt",
+        "\nimport { IO, Native }\nIO::PrintLine((Native::Answer()) as Text);\n",
     );
     // A prebuilt library under a name no search would find: only the tool's
     // --library can hand it over.
@@ -833,8 +840,8 @@ fn run_hands_the_vm_a_packages_native_library() {
         ),
     );
     project.write(
-        "registry/Native/Native.mmt",
-        "module Native\npublic export { Answer }\nforeign \"marmot_test_answer\" Answer : fn() -> Int from \"marmot_test_native\";\n",
+        "registry/Native/Native/Native.mmt",
+        "\nexport { Answer }\nforeign \"marmot_test_answer\" Answer : fn() -> Int from \"marmot_test_native\";\n",
     );
     std::fs::create_dir_all(project.path("registry/Native/bin")).unwrap();
     std::fs::copy(&library, project.path("registry/Native/bin/prebuilt.bin")).unwrap();
@@ -847,24 +854,24 @@ fn run_hands_the_vm_a_packages_native_library() {
 fn test_checks_exit_status_and_snapshots_outside_a_project() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("test-snapshots");
-    let hello = "module Hello\nimport { IO }\nIO::PrintLine(\"hello\");\n";
-    project.write("test/hello.mmt", hello);
-    project.write("test/hello.expected", "hello\n");
-    project.write("test/wrong.mmt", hello);
-    project.write("test/wrong.expected", "goodbye\n");
+    let hello = "\nimport { IO }\nIO::PrintLine(\"hello\");\n";
+    project.write("test/hello/hello.mmt", hello);
+    project.write("test/hello/hello.expected", "hello\n");
+    project.write("test/wrong/wrong.mmt", hello);
+    project.write("test/wrong/wrong.expected", "goodbye\n");
     // A failure test passes by failing to compile, and its snapshot is the error.
-    project.write("test/failure/broken.mmt", "module Broken\ndef broken = ;\n");
+    project.write("test/failure/broken/broken.mmt", "\ndef broken = ;\n");
     project.write(
-        "test/warns.mmt",
-        "module Warns\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\n",
+        "test/warns/warns.mmt",
+        "\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\n",
     );
     project.write(
-        "test/warns.warnings.json",
+        "test/warns/warns.warnings.json",
         "[{\"code\": \"UnusedLocal\"}]\n",
     );
     project.write(
-        "test/doc_examples/skipped.mmt",
-        "module Skipped\ndef broken = ;\n",
+        "test/doc_examples/skipped/skipped.mmt",
+        "\ndef broken = ;\n",
     );
 
     let tested = marmot(&compiler, &project.0, &["test", "--format", "json"]);
@@ -878,23 +885,23 @@ fn test_checks_exit_status_and_snapshots_outside_a_project() {
         .collect();
     assert_eq!(
         results.keys().cloned().collect::<Vec<_>>(),
-        ["failure/broken.mmt", "hello.mmt", "warns.mmt", "wrong.mmt"],
+        ["failure/broken/broken.mmt", "hello/hello.mmt", "warns/warns.mmt", "wrong/wrong.mmt"],
         "{payload}"
     );
-    assert_eq!(results["hello.mmt"]["passed"], true, "{payload}");
-    assert_eq!(results["failure/broken.mmt"]["passed"], true, "{payload}");
-    assert_eq!(results["failure/broken.mmt"]["expectedToFail"], true);
-    assert_eq!(results["wrong.mmt"]["passed"], false);
+    assert_eq!(results["hello/hello.mmt"]["passed"], true, "{payload}");
+    assert_eq!(results["failure/broken/broken.mmt"]["passed"], true, "{payload}");
+    assert_eq!(results["failure/broken/broken.mmt"]["expectedToFail"], true);
+    assert_eq!(results["wrong/wrong.mmt"]["passed"], false);
     assert!(
-        results["wrong.mmt"]["error"]
+        results["wrong/wrong.mmt"]["error"]
             .as_str()
             .unwrap()
             .starts_with("Output snapshot mismatch.")
     );
     // The warning snapshot names only the code; the rest of the warning differs.
-    assert_eq!(results["warns.mmt"]["passed"], false, "{payload}");
+    assert_eq!(results["warns/warns.mmt"]["passed"], false, "{payload}");
     assert!(
-        results["warns.mmt"]["error"]
+        results["warns/warns.mmt"]["error"]
             .as_str()
             .unwrap()
             .starts_with("Warning snapshot mismatch.")
@@ -913,8 +920,8 @@ fn test_forwards_cooperative_scheduling_to_the_vm() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("test-cooperative-scheduler");
     project.write(
-        "test/failure/deadlock.mmt",
-        r#"module Deadlock
+        "test/failure/deadlock/deadlock.mmt",
+        r#"
 import { Concurrency }
 def channel: Channel<Int> = Concurrency::MakeChannel(1);
 Concurrency::Receive(channel);
@@ -965,8 +972,8 @@ fn run_builds_again_only_when_an_input_changed() {
 
     // A changed entry is a changed input.
     project.write(
-        "src/Main.mmt",
-        "module Main\n\nimport\n{\n    IO,\n    Greeter,\n}\n\nIO::PrintLine(Greeter::Hello(\"edited\"));\n",
+        "src/Main/Main.mmt",
+        "\n\nimport\n{\n    IO,\n    Greeter,\n}\n\nIO::PrintLine(Greeter::Hello(\"edited\"));\n",
     );
     let edited = marmot(&compiler, &project.0, &["run"]);
     assert_eq!(text(&succeeded(&edited).stdout), "hello, edited!\n");
@@ -975,12 +982,17 @@ fn run_builds_again_only_when_an_input_changed() {
 
     // So is a changed module in an installed package, which the entry imports.
     project.write(
-        "packages/Greeter-1.2.0/Greeter.mmt",
-        "module Greeter\npublic export { Hello }\n\nimport { Punctuation }\n\ndef Hello = fn(name: Text) -> Text => \"HELLO, \" ++ name ++ Punctuation::Mark();\n",
+        "packages/Greeter-1.2.0/Greeter/Greeter.mmt",
+        "\nexport { Hello }\n\nimport { Punctuation }\n\ndef Hello = fn(name: Text) -> Text => \"HELLO, \" ++ name ++ Punctuation::Mark();\n",
     );
     let package_edited = marmot(&compiler, &project.0, &["run"]);
     assert_eq!(text(&succeeded(&package_edited).stdout), "HELLO, edited!\n");
-    assert_ne!(written_at(&program), after_entry);
+    let after_package = written_at(&program);
+    assert_ne!(after_package, after_entry);
+
+    project.write("src/Main/Extra.mmt", "def Extra = fn() -> Int => 42\n");
+    succeeded(&marmot(&compiler, &project.0, &["run"]));
+    assert_ne!(written_at(&program), after_package);
 }
 
 #[test]
@@ -988,11 +1000,11 @@ fn a_skipped_build_still_reports_its_warnings() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("run-cache-warnings");
     project.write(
-        "Main.mmt",
-        "module Main\nimport { IO }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"hi\");\n",
+        "Main/Main.mmt",
+        "\nimport { IO }\ndef main = fn() -> Int => {\n    def unused = 1;\n    0\n};\nIO::PrintLine(\"hi\");\n",
     );
     // Outside a project the program is temporary, so build into a project here.
-    project.write("project.marmot", "[project]\nentry = \"Main.mmt\"\n");
+    project.write("project.marmot", "[project]\nentry = \"Main\"\n");
 
     let first = marmot(&compiler, &project.0, &["run"]);
     let warning = "Static Analyzer Warning";
@@ -1033,10 +1045,10 @@ fn a_skipped_build_still_reports_its_warnings() {
 fn compiler_job_limits_and_timings_reach_build_check_and_cached_run() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("compiler-jobs");
-    project.write("project.marmot", "[project]\nentry = \"Main.mmt\"\n");
+    project.write("project.marmot", "[project]\nentry = \"Main\"\n");
     project.write(
-        "Main.mmt",
-        "module Main\nimport { IO }\nIO::PrintLine(\"hi\");\n",
+        "Main/Main.mmt",
+        "\nimport { IO }\nIO::PrintLine(\"hi\");\n",
     );
     succeeded(&marmot(&compiler, &project.0, &["run"]));
     for command in ["build", "check", "run"] {
@@ -1055,10 +1067,10 @@ fn compiler_job_limits_and_timings_reach_build_check_and_cached_run() {
     }
 
     project.write(
-        "test/hello.mmt",
-        "module Hello\nimport { IO }\nIO::PrintLine(\"hi\");\n",
+        "test/hello/hello.mmt",
+        "\nimport { IO }\nIO::PrintLine(\"hi\");\n",
     );
-    project.write("test/hello.expected", "hi\n");
+    project.write("test/hello/hello.expected", "hi\n");
     for jobs in ["1", "4"] {
         let output = marmot(
             &compiler,

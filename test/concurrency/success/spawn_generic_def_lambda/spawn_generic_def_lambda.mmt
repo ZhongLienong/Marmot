@@ -1,0 +1,10 @@
+
+// A generic function spawned as a value is its specialization for the
+// argument it is spawned with.
+
+import { Concurrency, Result, IO }
+
+def Identity = fn<T>(value: T) -> T => value;
+
+def worker = Concurrency::Spawn(7, Identity);
+IO::PrintLine(Concurrency::JoinedOrPanic(Concurrency::Join(worker)) as Text);

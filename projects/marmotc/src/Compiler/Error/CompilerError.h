@@ -2,6 +2,7 @@
 
 #include <array>
 #include <format>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -9,6 +10,27 @@
 #include <memory>
 
 #include "Support/Optional.h"
+
+namespace MarmotDiagnostics
+{
+	struct SourceFile
+	{
+		std::string_view m_name;
+		const std::vector<std::string>& m_lines;
+	};
+
+	class SourceFileScope
+	{
+	public:
+		explicit SourceFileScope(std::span<const SourceFile> files);
+		~SourceFileScope();
+		SourceFileScope(const SourceFileScope&) = delete;
+		SourceFileScope& operator=(const SourceFileScope&) = delete;
+
+	private:
+		std::span<const SourceFile> m_previous;
+	};
+}
 
 struct Token;
 class MarmotType;
@@ -34,8 +56,6 @@ enum class CompilerErrorCode
 	ModuleImportResolutionFailed,
 	ModuleImportFileOpenFailed,
 	ModuleCircularDependency,
-	ModuleDeclarationMissing,
-	ModuleDeclarationDuplicate,
 	ModuleMissingExportedSymbol,
 	TypeUndefinedName,
 	TypeUnsatisfiedConstraint,

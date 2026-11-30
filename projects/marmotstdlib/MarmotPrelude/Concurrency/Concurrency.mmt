@@ -1,0 +1,151 @@
+import { Result, Option, Panic, ArrayUtil, List, Transferable }
+use List.{List}
+use Result.
+{
+    Result
+}
+use Option.
+{
+    Option
+}
+export { Spawn, Join, MakeChannel, Send, Receive, ReceiveUntil, ReceiveAny, TimedReceive, ChannelSelection, Close, Discard, IsDone, Cancel, WorkerError, JoinedOrPanic, ParallelMap, TryParallelMap }
+
+// Spawn(argument, F) runs F in a new worker. The one argument stands for all of F's
+// parameters: the value itself for one, a tuple spread across them for several, and
+// `()` for none, so a value can be piped in: `(ch, 5) |> Concurrency::Spawn(Producer)`.
+// It is a direct-call primitive. The type written here is the one-parameter case.
+foreign "MARMOT_PRIMITIVE_Spawn" Spawn: fn(A, fn(A) -> R) -> Worker<R>;
+
+// The worker opcodes assign tags by position. Keep that order in the private unions.
+type JoinFailure = Cancelled | Failed(Text);
+
+type JoinOutcome<T> = Completed(T) | Rejected(JoinFailure);
+
+type ReceiveOutcome<T> = Drained | Received(T);
+
+type ChannelSelectionOutcome<T> = DeadlineReached | DrainedAt(Int) | ReceivedAt(T, Int);
+
+foreign "MARMOT_PRIMITIVE_Join" JoinRaw: fn(Worker<T>) -> JoinOutcome<T>;
+
+foreign "MARMOT_PRIMITIVE_ChannelReceive" ReceiveRaw: fn(Channel<T>) -> ReceiveOutcome<T>;
+
+foreign "MARMOT_PRIMITIVE_ChannelReceiveAny" ReceiveAnyRaw: fn(Array<Channel<T>>, Int) -> ChannelSelectionOutcome<T>;
+
+// What Join reports when a worker does not produce its value.
+type WorkerError = Cancelled | Failed(Text);
+
+// Waits for the worker to finish and returns its result, cancellation, or failure message.
+def Join = fn<T>(worker: Worker<T>) -> Result<T, WorkerError> => match JoinRaw(worker) with
+    case JoinOutcome::Completed(value) => Result::Ok(value)
+    case JoinOutcome::Rejected(JoinFailure::Cancelled()) => Result::Err(WorkerError::Cancelled())
+    case JoinOutcome::Rejected(JoinFailure::Failed(message)) => Result::Err(WorkerError::Failed(message));
+
+// MakeChannel(capacity) takes its element type from where it is bound:
+// `def ch : Channel<Int> = Concurrency::MakeChannel(4);`. Only a transferable value
+// can go through a channel, so only such a channel can be made.
+foreign "MARMOT_PRIMITIVE_ChannelNew" ChannelNew: fn(Int) -> Channel<T>;
+
+// Creates a bounded channel for transferable values. Capacities below 1 become 1.
+def MakeChannel = fn<T>(capacity: Int) -> Channel<T> where Transferable<T> => ChannelNew(capacity);
+
+foreign "MARMOT_PRIMITIVE_ChannelSend" SendRaw: fn(Channel<T>, T) -> Bool;
+
+// Waits for space and sends the value. Returns false if the channel is closed.
+def Send = fn<T>(channel: Channel<T>, value: T) -> Bool where Transferable<T> => SendRaw(channel, value);
+
+// Waits for a value and returns None after the channel is closed and drained.
+def Receive = fn<T>(channel: Channel<T>) -> Option<T> => match ReceiveRaw(channel) with
+    case ReceiveOutcome::Drained() => Option::None()
+    case ReceiveOutcome::Received(value) => Option::Some(value);
+
+type TimedReceive<T> = Received(T) | Closed | TimedOut;
+
+type ChannelSelection<T> = Received(Int, T) | Closed(Int) | TimedOut;
+
+// Deadlines use the same monotonic nanoseconds as DateTime::NowMonotonicNanos.
+def ReceiveUntil = fn<T>(channel: Channel<T>, deadline: Int) -> TimedReceive<T> => match ReceiveAnyRaw([channel], deadline) with
+    case ChannelSelectionOutcome::DeadlineReached() => TimedReceive::TimedOut()
+    case ChannelSelectionOutcome::DrainedAt(_) => TimedReceive::Closed()
+    case ChannelSelectionOutcome::ReceivedAt(value, _) => TimedReceive::Received(value);
+
+// When multiple channels are ready, choose the first in array order.
+def ReceiveAny = fn<T>(channels: Array<Channel<T>>, deadline: Int) -> ChannelSelection<T> => match ReceiveAnyRaw(channels, deadline) with
+    case ChannelSelectionOutcome::DeadlineReached() => ChannelSelection::TimedOut()
+    case ChannelSelectionOutcome::DrainedAt(index) => ChannelSelection::Closed(index)
+    case ChannelSelectionOutcome::ReceivedAt(value, index) => ChannelSelection::Received(index, value);
+
+foreign "MARMOT_PRIMITIVE_ChannelClose" CloseRaw: fn(Channel<T>) -> Unit;
+
+// Closes the channel and wakes blocked senders and receivers. Buffered values can still be
+// received.
+def Close = fn<T>(channel: Channel<T>) -> Unit => CloseRaw(channel);
+
+foreign "MARMOT_PRIMITIVE_ChannelDiscard" DiscardRaw: fn(Channel<T>) -> Unit;
+
+// Closes the channel and releases its buffer even when no receiver drains it.
+def Discard = fn<T>(channel: Channel<T>) -> Unit => DiscardRaw(channel);
+
+foreign "MARMOT_PRIMITIVE_WorkerIsDone" IsDoneRaw: fn(Worker<T>) -> Bool;
+
+// Checks whether the worker has finished without blocking.
+def IsDone = fn<T>(worker: Worker<T>) -> Bool => IsDoneRaw(worker);
+
+foreign "MARMOT_PRIMITIVE_WorkerCancel" CancelRaw: fn(Worker<T>) -> Bool;
+
+// Requests cooperative cancellation and reports whether a new request was made.
+def Cancel = fn<T>(worker: Worker<T>) -> Bool => CancelRaw(worker);
+
+// For code that treats a worker failure as fatal, which is what joining itself did
+// before it returned a Result.
+def JoinedOrPanic = fn<T>(result: Result<T, WorkerError>) -> T =>
+{
+    match result with
+        case Result::Ok(value) => value
+        case Result::Err(error) =>
+    {
+            match error with
+            case WorkerError::Cancelled() => Panic::Panic("Worker cancelled.")
+            case WorkerError::Failed(message) => Panic::Panic(message)
+        }
+};
+
+def SpawnChunks = fn<A, B>(values: Array<A>, work: fn(A) -> B, size: Int) -> Array<Worker<Array<B>>> where Transferable<A>, Transferable<B>, Transferable<fn(A) -> B> => {
+    def count = ArrayUtil::Length(values);
+    def chunk_count = if count == 0 then 0 else 1 + ((count - 1) / size);
+    [Spawn
+    (
+        ArrayUtil::Slice(values, index * size, (index + 1) * size),
+        fn(chunk: Array<A>) -> Array<B> => [work(item) for item in chunk]
+    ) for index in 0..1..chunk_count]
+};
+
+// Maps `work` over `values` in parallel, one worker per chunk of `chunk_size`.
+def ParallelMap = fn<A, B>(values: Array<A>, work: fn(A) -> B, chunk_size: Int) -> Array<B> where Transferable<A>, Transferable<B>, Transferable<fn(A) -> B> => {
+    def size = if chunk_size < 1 then 1 else chunk_size;
+    def workers = SpawnChunks(values, work, size);
+    // Join in input chunk order so the result preserves the order of the input.
+    def chunks = [JoinedOrPanic(Join(worker)) for worker in workers];
+    ArrayUtil::ConcatAll(chunks)
+};
+
+def CollectChunks = fn<T>(workers: Array<Worker<Array<T>>>, index: Int, reversed: List<Array<T>>) -> Result<Array<T>, WorkerError> =>
+    if index == #workers then Result::Ok(ArrayUtil::ConcatAll(List::ListToArray(List::ListReverse(reversed)))) else match Join(workers[index]) with
+        case Result::Ok(chunk) => CollectChunks(workers, index + 1, List::Cons(chunk, reversed))
+        case Result::Err(error) => {
+            def next = index + 1;
+            for remaining in next..1..#workers {
+                Cancel(workers[remaining]);
+            };
+            for remaining in next..1..#workers {
+                Join(workers[remaining]);
+            };
+            Result::Err(error)
+        };
+
+// Uses at most max_workers (or one when lower), and returns results in input order.
+def TryParallelMap = fn<A, B>(values: Array<A>, work: fn(A) -> B, max_workers: Int) -> Result<Array<B>, WorkerError> where Transferable<A>, Transferable<B>, Transferable<fn(A) -> B> => {
+    def limit = if max_workers < 1 then 1 else max_workers;
+    def count = ArrayUtil::Length(values);
+    def size = if count == 0 then 1 else 1 + ((count - 1) / limit);
+    CollectChunks(SpawnChunks(values, work, size), 0, List::Nil())
+};

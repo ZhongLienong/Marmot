@@ -1,0 +1,18 @@
+
+import { IO, Equatable }
+
+// An instance method can call a function defined later in the module.
+
+type Box =
+{
+    value: Int
+};
+
+instance Equatable<Box>
+{
+    def Equals = fn(a: Box, b: Box) -> Bool => SameValue(a, b);
+};
+
+def SameValue = fn(a: Box, b: Box) -> Bool => a.value == b.value;
+
+IO::PrintLine(Equatable::Equals(Box(1), Box(1)) as Text);

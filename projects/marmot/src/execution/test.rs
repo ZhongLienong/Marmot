@@ -92,13 +92,18 @@ fn walk(directory: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
+    let mut sources = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
             walk(&path, found);
         } else if path.extension().is_some_and(|extension| extension == "mmt") {
-            found.push(path);
+            sources.push(path);
         }
+    }
+    sources.sort();
+    if let Some(source) = sources.iter().find(|path| path.with_extension("expected").exists() || path.with_extension("warnings.json").exists()).or_else(|| sources.first()) {
+        found.push(source.clone());
     }
 }
 
@@ -118,6 +123,11 @@ pub(crate) fn discover(
         ] {
             if candidate.is_file() {
                 return vec![candidate];
+            }
+            if candidate.is_dir() {
+                let mut found = Vec::new();
+                walk(&candidate, &mut found);
+                return found.into_iter().filter(|file| file.parent() == Some(candidate.as_path())).collect();
             }
         }
     }
@@ -288,7 +298,7 @@ fn run_one(request: &TestRequest, test: &Path, compiler_jobs: usize) -> TestResu
         .arg("build")
         .arg("--plan")
         .arg(request.plan_file)
-        .arg(test)
+        .arg(test.parent().expect("a test source belongs to a module directory"))
         .arg("-o")
         .arg(&program)
         .arg("--jobs")
