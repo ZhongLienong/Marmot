@@ -425,7 +425,9 @@ MarmotResult::LexerResult Lexer::Lex() const
 			(m_options.m_preserve_comments || lexeme.m_name != TokenName::BLOCK_COMMENT))
 		{
 			std::string text = lexeme.m_name == TokenName::TEXT_LITERAL ? std::move(lexeme.m_decoded_text) : std::string(spelling);
-			tokens.AddToken(Token(std::move(text), lexeme.m_name, position.m_line, m_file_name, static_cast<int>(position.m_column), spelling.size()));
+			Token token(std::move(text), lexeme.m_name, position.m_line, m_file_name, static_cast<int>(position.m_column), spelling.size());
+			token.m_end_line = end.m_line;
+			tokens.AddToken(std::move(token));
 			last_token_end = end;
 		}
 

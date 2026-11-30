@@ -608,6 +608,21 @@ MarmotResult::TokenResult Parser::Consume(Token::Name type, std::string_view mes
 	}
 }
 
+MarmotResult::VoidResult Parser::ConsumeStatementEnd(std::string_view message)
+{
+	if (Match(Token::Name::SINGLE_SEMICOLON) || IsAtEnd()
+		|| Check(Token::Name::RIGHT_BRACE, 0) || Previous().m_end_line < Peek(0).m_line)
+	{
+		return {};
+	}
+	return MarmotCompiler::Failure(GenerateParserError(std::string(message), Peek(0)));
+}
+
+bool Parser::CheckCallOpening()
+{
+	return Check(Token::Name::LEFT_PAREN, 0) && Token::ContinuesCall(Previous(), Peek(0), Peek(1));
+}
+
 std::string Parser::Mangle(std::string_view name)
 {
 	size_t sep_idx = name.find(NameSeparator);

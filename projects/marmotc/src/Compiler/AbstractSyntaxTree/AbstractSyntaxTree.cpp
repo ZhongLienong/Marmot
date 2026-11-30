@@ -491,8 +491,8 @@ const MarmotStatement::StatementUnion& MarmotStatement::operator*() const
 	return m_variant;
 }
 
-MarmotStatement::ExpressionStatement::ExpressionStatement(const Token& semicolon, std::unique_ptr<MarmotExpression>&& expr)
-	: m_semicolon(semicolon), m_expr(std::move(expr))
+MarmotStatement::ExpressionStatement::ExpressionStatement(std::unique_ptr<MarmotExpression>&& expr)
+	: m_expr(std::move(expr))
 {
 }
 

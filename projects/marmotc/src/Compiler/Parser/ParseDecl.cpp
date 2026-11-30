@@ -1,5 +1,4 @@
 #include "Parser.h"
-#include "Bytecode/Format/Format.h"
 #include "Bytecode/Intrinsics/IntrinsicTable.h"
 #include "Compiler/Names/SpecialNames.h"
 #include "Support/Expected.h"
@@ -74,8 +73,8 @@ MarmotResult::StatementResult Parser::ParseDefineStatement()
 					(
 						[&](std::unique_ptr<MarmotExpression>&& value)
 						{
-							return Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after binding pattern.")
-								.Transform([&](Token&&)
+							return ConsumeStatementEnd("Expected ';' after binding pattern.")
+								.Transform([&]()
 								{
 									return std::make_unique<MarmotStatement>(MarmotStatement::PatternDefinition(std::move(pattern.Value()), std::move(value)));
 								});
@@ -118,10 +117,10 @@ MarmotResult::StatementResult Parser::ParseDefineStatement()
 															(
 																[&define_name, &type_annotation, &binding, this](std::unique_ptr<MarmotExpression>&& expr) -> MarmotResult::StatementResult
 																{
-																	return Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after name binding.")
+																	return ConsumeStatementEnd("Expected ';' after name binding.")
 																		.AndThen
 																		(
-																			[&define_name, &expr, &type_annotation, &binding](Token&&) -> MarmotResult::StatementResult
+																			[&define_name, &expr, &type_annotation, &binding]() -> MarmotResult::StatementResult
 																			{
 																				return std::make_unique<MarmotStatement>(MarmotStatement::VariableDefinition(define_name, std::move(expr), std::move(type_annotation), std::move(binding)));
 																			}
@@ -279,10 +278,10 @@ Parser::ParsedTypeResult Parser::ParseStructBody(TypeDeclarationHeader&& header)
 		deriving_targets = std::move(deriving_result.Value());
 	}
 
-	MarmotResult::TokenResult semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after struct body.");
-	if (!semicolon_result.HasValue())
+	MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after struct body.");
+	if (!statement_end.HasValue())
 	{
-		return MarmotCompiler::Failure(semicolon_result.Error());
+		return MarmotCompiler::Failure(statement_end.Error());
 	}
 
 	MarmotType::StructType& record = struct_type->GetType<MarmotType::StructType>();
@@ -353,8 +352,9 @@ Parser::ParsedTypeResult Parser::ParseUnionBody(TypeDeclarationHeader&& header)
 							constructor_names.push_back(member_name);
 
 							std::vector<std::shared_ptr<MarmotType>> member_types;
-							if (Match(Token::Name::LEFT_PAREN))
+							if (CheckCallOpening())
 							{
+								Advance();
 								if (Check(Token::Name::RIGHT_PAREN, 0))
 								{
 									return MarmotCompiler::Failure(GenerateParserError("Remove '()' when declaring a union variant with no fields.", Previous()));
@@ -410,10 +410,10 @@ Parser::ParsedTypeResult Parser::ParseUnionBody(TypeDeclarationHeader&& header)
 				deriving_targets = std::move(deriving_result.Value());
 			}
 
-			MarmotResult::TokenResult semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after union body.");
-			if (!semicolon_result.HasValue())
+			MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after union body.");
+			if (!statement_end.HasValue())
 			{
-				return MarmotCompiler::Failure(semicolon_result.Error());
+				return MarmotCompiler::Failure(statement_end.Error());
 			}
 
 			return ParsedTypeDeclaration(std::make_unique<MarmotStatement>(MarmotStatement::Union(std::move(header.m_name), std::move(header.m_generic_params), std::move(constructor_names), std::move(header.m_constraints), std::move(union_type))), std::move(deriving_targets));
@@ -423,80 +423,35 @@ Parser::ParsedTypeResult Parser::ParseUnionBody(TypeDeclarationHeader&& header)
 
 bool Parser::TypeBodyHasTopLevelBar() const
 {
-	// A top-level '|' before the terminating ';' distinguishes a union from a
-	// newtype. Count '>>' as two closers to agree with ConsumeTypeRightAngle.
 	const TokenStream& tokens = m_context.m_tokens;
 	const int start = m_state.m_current_token_index;
-	const int scan_length = std::min(tokens.Size() - start, MmcWire::MAX_ARRAY_SIZE + 2);
-	int paren_depth = 0;
-	int angle_depth = 0;
-	int brace_depth = 0;
-	int bracket_depth = 0;
-
-	for (int offset = 0; offset < scan_length; offset += 1)
+	const Token& first = tokens[start];
+	if (first.m_token_name == Token::Name::SINGLE_BAR)
 	{
-		const Token::Name token_name = tokens[start + offset].m_token_name;
-		if (token_name == Token::Name::END_OF_FILE)
-		{
-			return false;
-		}
-
-		if (token_name == Token::Name::LEFT_PAREN)
-		{
-			paren_depth += 1;
-		}
-		else if (token_name == Token::Name::RIGHT_PAREN)
-		{
-			paren_depth -= 1;
-		}
-		else if (token_name == Token::Name::LEFT_ANGLE)
-		{
-			angle_depth += 1;
-		}
-		else if (token_name == Token::Name::RIGHT_ANGLE)
-		{
-			angle_depth -= 1;
-		}
-		else if (token_name == Token::Name::RIGHT_SHIFT)
-		{
-			angle_depth -= 2;
-		}
-		else if (token_name == Token::Name::LEFT_BRACE)
-		{
-			brace_depth += 1;
-		}
-		else if (token_name == Token::Name::RIGHT_BRACE)
-		{
-			brace_depth -= 1;
-		}
-		else if (token_name == Token::Name::LEFT_BRACKET)
-		{
-			bracket_depth += 1;
-		}
-		else if (token_name == Token::Name::RIGHT_BRACKET)
-		{
-			bracket_depth -= 1;
-		}
-
-		if (paren_depth < 0 || angle_depth < 0 || brace_depth < 0 || bracket_depth < 0)
-		{
-			return false;
-		}
-
-		const bool at_top_level = paren_depth == 0 && angle_depth == 0 && brace_depth == 0 && bracket_depth == 0;
-
-		if (at_top_level && token_name == Token::Name::SINGLE_SEMICOLON)
-		{
-			return false;
-		}
-
-		if (at_top_level && token_name == Token::Name::SINGLE_BAR)
-		{
-			return true;
-		}
+		return true;
+	}
+	if (first.m_token_name != Token::Name::IDENTIFIER_LITERAL)
+	{
+		return false;
 	}
 
-	return false;
+	// An unprefixed union starts with a variant, optionally with fields, then '|'.
+	int cursor = start + 1;
+	if (tokens[cursor].m_token_name == Token::Name::LEFT_PAREN
+		&& Token::ContinuesCall(first, tokens[cursor], tokens[cursor + 1]))
+	{
+		int depth = 1;
+		for (cursor += 1; depth > 0; cursor += 1)
+		{
+			const Token::Name name = tokens[cursor].m_token_name;
+			if (name == Token::Name::END_OF_FILE || name == Token::Name::SINGLE_SEMICOLON)
+			{
+				return false;
+			}
+			depth += (name == Token::Name::LEFT_PAREN) - (name == Token::Name::RIGHT_PAREN);
+		}
+	}
+	return tokens[cursor].m_token_name == Token::Name::SINGLE_BAR;
 }
 
 Parser::ParsedTypeResult Parser::ParseNewTypeBody(TypeDeclarationHeader&& header)
@@ -531,10 +486,10 @@ Parser::ParsedTypeResult Parser::ParseNewTypeBody(TypeDeclarationHeader&& header
 		return MarmotCompiler::Failure(GenerateParserError(std::format("A newtype cannot contain itself: '{}' is represented by {}.", header.m_name.m_lexeme, new_type->GetType<MarmotType::NewType>().m_representation->DisplayString()), header.m_name));
 	}
 
-	MarmotResult::TokenResult semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after newtype definition.");
-	if (!semicolon_result.HasValue())
+	MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after newtype definition.");
+	if (!statement_end.HasValue())
 	{
-		return MarmotCompiler::Failure(semicolon_result.Error());
+		return MarmotCompiler::Failure(statement_end.Error());
 	}
 
 	// Registered in the enclosing scope so uses of the name resolve to the
@@ -592,10 +547,7 @@ MarmotResult::StatementResult Parser::ParseTypeDeclaration()
 				return ParseStructBody(std::move(header));
 			}
 
-			// A depth-0 '|' anywhere before the terminating ';' means a sum. Without one,
-			// the right-hand side is a type expression and this declares a newtype. A
-			// single-variant sum therefore needs an explicit leading bar, which is what
-			// frees the bare-name spelling for newtypes.
+			// A single-variant sum needs a leading bar to distinguish it from a newtype.
 			if (!TypeBodyHasTopLevelBar())
 			{
 				return ParseNewTypeBody(std::move(header));
@@ -636,10 +588,10 @@ Parser::ParsedTypeResult Parser::ParseAliasBody(TypeDeclarationHeader&& header)
 
 	std::shared_ptr<MarmotType> aliased_type = std::move(aliased_type_result.Value());
 
-	MarmotResult::TokenResult semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after alias definition.");
-	if (!semicolon_result.HasValue())
+	MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after alias definition.");
+	if (!statement_end.HasValue())
 	{
-		return MarmotCompiler::Failure(semicolon_result.Error());
+		return MarmotCompiler::Failure(statement_end.Error());
 	}
 
 	// aliased_type is already the template a use site needs: substituting Box's own
@@ -743,10 +695,10 @@ MarmotResult::StatementResult Parser::ParseClassDeclaration()
 					}
 					assoc_name = std::move(defined_assoc_result.Value());
 
-					MarmotResult::TokenResult assoc_semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after associated type declaration.");
-					if (!assoc_semicolon_result.HasValue())
+					MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after associated type declaration.");
+					if (!statement_end.HasValue())
 					{
-						return MarmotCompiler::Failure(assoc_semicolon_result.Error());
+						return MarmotCompiler::Failure(statement_end.Error());
 					}
 
 					associated_type_names.push_back(assoc_name.m_lexeme);
@@ -830,10 +782,10 @@ MarmotResult::StatementResult Parser::ParseClassDeclaration()
 				}
 				std::shared_ptr<MarmotType> return_type = std::move(return_type_result.Value());
 
-				MarmotResult::TokenResult method_semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after method signature.");
-				if (!method_semicolon_result.HasValue())
+				MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after method signature.");
+				if (!statement_end.HasValue())
 				{
-					return MarmotCompiler::Failure(method_semicolon_result.Error());
+					return MarmotCompiler::Failure(statement_end.Error());
 				}
 
 				std::vector<std::shared_ptr<MarmotType>> param_types;
@@ -864,10 +816,10 @@ MarmotResult::StatementResult Parser::ParseClassDeclaration()
 				);
 			}
 
-			MarmotResult::TokenResult class_semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after class body.");
-			if (!class_semicolon_result.HasValue())
+			MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after class body.");
+			if (!statement_end.HasValue())
 			{
-				return MarmotCompiler::Failure(class_semicolon_result.Error());
+				return MarmotCompiler::Failure(statement_end.Error());
 			}
 
 			return std::make_unique<MarmotStatement>
@@ -929,10 +881,10 @@ MarmotResult::Result<MarmotStatement::FunctionDefinition> Parser::ParseInstanceM
 			}
 			std::unique_ptr<MarmotExpression> body = std::move(body_result.Value());
 
-			MarmotResult::TokenResult method_semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after method body.");
-			if (!method_semicolon_result.HasValue())
+			MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after method body.");
+			if (!statement_end.HasValue())
 			{
-				return MarmotCompiler::Failure(method_semicolon_result.Error());
+				return MarmotCompiler::Failure(statement_end.Error());
 			}
 			return MarmotStatement::FunctionDefinition(method_name, std::move(generic_params), std::move(params), std::move(param_types), std::move(return_type), std::move(body), MarmotCompiler::None, std::vector<MarmotType::ClassConstraint>());
 		});
@@ -1059,10 +1011,10 @@ MarmotResult::StatementResult Parser::ParseInstanceDeclaration()
 					}
 					std::shared_ptr<MarmotType> assoc_type = std::move(assoc_type_result.Value());
 
-					MarmotResult::TokenResult assoc_semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after associated type binding.");
-					if (!assoc_semicolon_result.HasValue())
+					MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after associated type binding.");
+					if (!statement_end.HasValue())
 					{
-						return MarmotCompiler::Failure(assoc_semicolon_result.Error());
+						return MarmotCompiler::Failure(statement_end.Error());
 					}
 
 					m_state.m_scopes.back().m_defined_types[assoc_name.m_lexeme] = assoc_type;
@@ -1104,10 +1056,10 @@ MarmotResult::StatementResult Parser::ParseInstanceDeclaration()
 				methods.emplace_back(method_name, std::move(method.Value()));
 			}
 
-			MarmotResult::TokenResult instance_semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after instance body.");
-			if (!instance_semicolon_result.HasValue())
+			MarmotResult::VoidResult statement_end = ConsumeStatementEnd("Expected ';' after instance body.");
+			if (!statement_end.HasValue())
 			{
-				return MarmotCompiler::Failure(instance_semicolon_result.Error());
+				return MarmotCompiler::Failure(statement_end.Error());
 			}
 
 			std::unordered_map<std::string, std::shared_ptr<MarmotType>> associated_type_bindings;
@@ -1146,28 +1098,17 @@ MarmotResult::StatementResult Parser::ParseSimpleStatement()
 	}
 
 	std::unique_ptr<MarmotExpression> expr = std::move(expr_result.Value());
-	MarmotResult::TokenResult semicolon_result = Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after expression.");
-	if (!semicolon_result.HasValue())
+	if (Check(Token::Name::RIGHT_BRACE, 0))
 	{
-		if (Check(Token::Name::RIGHT_BRACE, 0))
-		{
-			m_state = std::move(checkpoint);
-			return NoMatch<std::unique_ptr<MarmotStatement>>();
-		}
-
-		// A for loop ends in a block, so it reads as finished, but it is an
-		// expression like any other: the missing ';' belongs after its '}',
-		// not before the line that follows.
-		if (expr->IsExpression<MarmotExpression::For>())
-		{
-			return MarmotCompiler::Failure(GenerateParserError("Expected ';' after the for loop: it is an expression, and as a statement it ends with ';'.", Previous()));
-		}
-
-		return MarmotCompiler::Failure(std::move(semicolon_result.Error()));
+		m_state = std::move(checkpoint);
+		return NoMatch<std::unique_ptr<MarmotStatement>>();
 	}
 
-	Token semi_colon = std::move(semicolon_result.Value());
-	return std::make_unique<MarmotStatement>(MarmotStatement::ExpressionStatement(semi_colon, std::move(expr)));
+	return ConsumeStatementEnd("Expected ';' after expression.")
+		.Transform([&expr]()
+		{
+			return std::make_unique<MarmotStatement>(MarmotStatement::ExpressionStatement(std::move(expr)));
+		});
 }
 
 MarmotResult::StatementResult Parser::ParseForeignStatement()
@@ -1227,10 +1168,10 @@ MarmotResult::StatementResult Parser::ParseForeignStatement()
 																library = library_name->m_lexeme;
 															}
 
-															return Consume(Token::Name::SINGLE_SEMICOLON, "Expected ';' after foreign function type.")
+															return ConsumeStatementEnd("Expected ';' after foreign function type.")
 																.AndThen
 																(
-																	[&foreign_name, &function_name, &type, &binding, &library](Token&&) ->MarmotResult::StatementResult
+																	[&foreign_name, &function_name, &type, &binding, &library]() ->MarmotResult::StatementResult
 																	{
 																		if (!library.HasValue())
 																		{

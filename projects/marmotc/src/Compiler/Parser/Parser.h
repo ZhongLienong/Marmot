@@ -619,6 +619,8 @@ private:
 	Token& Advance();
 
 	MarmotResult::TokenResult Consume(Token::Name type, std::string_view message);
+	MarmotResult::VoidResult ConsumeStatementEnd(std::string_view message);
+	bool CheckCallOpening();
 
 	MarmotResult::TokenResult ConsumeTypeRightAngle(std::string_view message);
 

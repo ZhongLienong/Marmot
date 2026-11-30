@@ -534,8 +534,7 @@ TEST_CASE("Parser synchronizes consume failures to every top-level declaration s
 			const std::string source_code = std::format
 			(
 				R"(module ParserRecovery
-def value = 1
-{})",
+def value = 1 {})",
 				sync_case.m_next_declaration
 			);
 

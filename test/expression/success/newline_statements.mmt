@@ -1,0 +1,32 @@
+module NewlineStatements
+import { IO }
+
+type Count = Int
+type MaybeCount = Missing
+    | Present(Count)
+alias Counts = Array<MaybeCount>
+
+def Twice = fn(n: Int) -> Int => n * 2
+
+def Run = fn() -> Int => {
+    def (first, second) = (1, 2)
+    for item in [first, second]
+    {
+        IO::PrintLine(item as Text)
+    }
+    def _: Counts = [MaybeCount::Present(second as Count)]
+    [1, 2][0]
+    (3, 4)
+    def _: Unit = { 42; }
+    def _: Unit = { def _ = 42 }
+    def result = 3
+        |> Twice
+        |> Twice
+    result
+}
+
+IO::PrintLine
+(
+    Run() as Text
+)
+IO::PrintLine("same line"); IO::PrintLine("end")

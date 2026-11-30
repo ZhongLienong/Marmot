@@ -51,6 +51,12 @@ bool Token::IsKeyword(Name token_name)
 	return s_definitions[static_cast<size_t>(token_name)].m_is_keyword;
 }
 
+bool Token::ContinuesCall(const Token& callee_end, const Token& open, const Token& next)
+{
+	// A standalone opening parenthesis is the existing multiline call layout.
+	return callee_end.m_end_line == open.m_line || open.m_end_line < next.m_line;
+}
+
 Token::Token(std::string lexeme, Name token_name, int line, std::string_view file_name) noexcept
 	: m_file_name(file_name),
 	m_lexeme(std::move(lexeme)),
@@ -74,6 +80,7 @@ Token::Token(std::string lexeme, Name token_name, const Token& anchor) noexcept
 	m_lexeme(std::move(lexeme)),
 	m_token_name(token_name),
 	m_line(anchor.m_line),
+	m_end_line(anchor.m_end_line),
 	m_column(anchor.m_column),
 	m_source_length(anchor.m_source_length)
 {

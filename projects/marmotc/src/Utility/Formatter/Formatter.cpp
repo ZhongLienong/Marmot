@@ -76,7 +76,7 @@ namespace
 
 	[[nodiscard]] int EndSourceLine(const Token& token)
 	{
-		return token.m_line + CountEmbeddedNewlines(token.m_lexeme);
+		return token.m_end_line;
 	}
 
 	[[nodiscard]] const Token* PreviousNonCommentToken(const std::vector<Token>& tokens, size_t index)
@@ -305,6 +305,7 @@ namespace
 		{
 		case TokenName::FUNCTION:
 		case TokenName::ARRAY:
+		case TokenName::RANGE:
 		case TokenName::FLOAT:
 		case TokenName::INTEGER:
 		case TokenName::BYTE:
@@ -491,7 +492,8 @@ namespace
 	[[nodiscard]] bool IsCallParenthesis(const std::vector<Token>& tokens, size_t index, const std::unordered_set<size_t>& type_brackets)
 	{
 		const Token* previous = PreviousNonCommentToken(tokens, index);
-		if (previous == nullptr)
+		const Token* next = NextNonCommentToken(tokens, index);
+		if (previous == nullptr || next == nullptr || !Token::ContinuesCall(*previous, tokens[index], *next))
 		{
 			return false;
 		}
@@ -840,6 +842,76 @@ namespace
 				&& context.m_block_depth == m_block_depth;
 		}
 
+		void EndMatchContexts()
+		{
+			while (!m_match_contexts.empty())
+			{
+				const MatchContext& context = m_match_contexts.back();
+				if (context.m_paren_depth != m_paren_depth
+					|| context.m_bracket_depth != m_bracket_depth
+					|| context.m_block_depth != m_block_depth)
+				{
+					break;
+				}
+				m_match_contexts.pop_back();
+			}
+		}
+
+		void KeepStatementLineBreak(const std::vector<Token>& tokens, size_t index)
+		{
+			if (!IsAtTopLevelOfBlock() && (m_block_depth != 0 || m_paren_depth != 0 || m_bracket_depth != 0))
+			{
+				return;
+			}
+			const Token* previous = PreviousNonCommentToken(tokens, index);
+			if (previous == nullptr || EndSourceLine(*previous) >= tokens[index].m_line)
+			{
+				return;
+			}
+			switch (tokens[index].m_token_name)
+			{
+			case TokenName::IDENTIFIER_LITERAL:
+			case TokenName::INTEGER_LITERAL:
+			case TokenName::FLOAT_LITERAL:
+			case TokenName::TEXT_LITERAL:
+			case TokenName::TRUE:
+			case TokenName::FALSE:
+			case TokenName::FUNCTION:
+			case TokenName::IF:
+			case TokenName::MATCH:
+			case TokenName::FOR:
+			case TokenName::BANG:
+			case TokenName::HASH:
+			case TokenName::TILDE:
+			case TokenName::LEFT_PAREN:
+			case TokenName::LEFT_BRACKET:
+			case TokenName::LEFT_BRACE:
+				break;
+			default:
+				if (!IsTopLevelStart(tokens[index].m_token_name))
+				{
+					return;
+				}
+				break;
+			}
+			if (m_call_closers.contains(index))
+			{
+				return;
+			}
+			const TokenName name = previous->m_token_name;
+			const bool ends_type_arguments = (name == TokenName::RIGHT_ANGLE || name == TokenName::RIGHT_SHIFT)
+				&& m_type_brackets.contains(static_cast<size_t>(previous - tokens.data()));
+			if (ends_type_arguments || name == TokenName::RIGHT_PAREN || name == TokenName::RIGHT_BRACKET
+				|| name == TokenName::RIGHT_BRACE || name == TokenName::INTEGER_LITERAL || name == TokenName::FLOAT_LITERAL
+				|| name == TokenName::TEXT_LITERAL || name == TokenName::TRUE || name == TokenName::FALSE
+				|| name == TokenName::IDENTIFIER_LITERAL || (name != TokenName::FUNCTION && IsTypeLikeName(*previous)))
+			{
+				EndMatchContexts();
+				m_last_code_token.Reset();
+				WriteNewline();
+			}
+		}
+
 		[[nodiscard]] bool IsAtTopLevelOfCall() const
 		{
 			if (m_call_contexts.empty())
@@ -1009,6 +1081,7 @@ namespace
 				return;
 			}
 
+			KeepStatementLineBreak(tokens, index);
 			KeepAuthorBlankLine(tokens, index);
 			EnsureSeparatedTopLevel(tokens, index);
 			const bool is_type_bracket = m_type_brackets.contains(index);
@@ -1087,6 +1160,7 @@ namespace
 					return;
 				}
 
+				EndMatchContexts();
 				if (!m_at_line_start)
 				{
 					WriteNewline();
@@ -1109,7 +1183,9 @@ namespace
 				if ((next_raw_token == nullptr || !IsComment(next_raw_token->m_token_name) || next_raw_token->m_line != token.m_line)
 					&& next_token != TokenName::SINGLE_SEMICOLON
 					&& next_token != TokenName::COMMA
-					&& next_token != TokenName::ELSE)
+					&& next_token != TokenName::ELSE
+					&& (next_token != TokenName::LEFT_BRACKET || next_non_comment->m_line != token.m_end_line)
+					&& (next_token != TokenName::LEFT_PAREN || !m_call_closers.contains(static_cast<size_t>(next_non_comment - tokens.data()))))
 				{
 					WriteNewline();
 				}
@@ -1118,7 +1194,8 @@ namespace
 			case TokenName::LEFT_PAREN:
 			{
 				const std::unordered_map<size_t, size_t>::const_iterator call = m_call_closers.find(index);
-				const bool multiline = call != m_call_closers.end() && NeedsMultilineCall(tokens, index, call->second);
+				const bool multiline = call != m_call_closers.end()
+					&& (m_at_line_start || NeedsMultilineCall(tokens, index, call->second));
 				if (multiline)
 				{
 					WriteNewline();
@@ -1164,18 +1241,7 @@ namespace
 				return;
 			case TokenName::SINGLE_SEMICOLON:
 				WriteTokenText(token);
-				while (!m_match_contexts.empty())
-				{
-					const MatchContext& context = m_match_contexts.back();
-					if (context.m_paren_depth != m_paren_depth
-						|| context.m_bracket_depth != m_bracket_depth
-						|| context.m_block_depth != m_block_depth)
-					{
-						break;
-					}
-
-					m_match_contexts.pop_back();
-				}
+				EndMatchContexts();
 				if (next_raw_token == nullptr || !IsComment(next_raw_token->m_token_name) || next_raw_token->m_line != token.m_line)
 				{
 					WriteNewline();
@@ -1257,7 +1323,7 @@ namespace
 				continue;
 			}
 
-			tokens.emplace_back(token.m_lexeme, token.m_token_name, token.m_line, token.m_file_name, token.m_column.ValueOr(0), token.m_source_length.ValueOr(0u));
+			tokens.push_back(std::move(token));
 		}
 		return tokens;
 	}

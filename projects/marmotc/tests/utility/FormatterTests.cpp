@@ -364,6 +364,39 @@ TEST_CASE("Formatter gives large calls symmetrical parentheses", "[formatter][ca
 	RequireIdempotent(source, "LargeCall.mmt");
 }
 
+TEST_CASE("Formatter preserves statement boundaries before expressions", "[formatter]")
+{
+	const std::string source =
+		R"(module Newlines
+def Run=fn()=>{
+def value=3
+[1,2][0]
+(value,4)
+Print // Keep the call across the comment.
+(
+value
+)
+value;
+}
+)";
+	const std::string expected =
+		R"(module Newlines
+
+def Run = fn() => {
+    def value = 3
+    [1, 2][0]
+    (value, 4)
+    Print  // Keep the call across the comment.
+    (
+        value
+    )
+    value;
+}
+)";
+	CHECK(FormatOrFail(source, "Newlines.mmt") == expected);
+	RequireIdempotent(source, "Newlines.mmt");
+}
+
 TEST_CASE("Formatter splits long argument lists but keeps short calls compact", "[formatter][calls]")
 {
 	const std::string source =

@@ -471,7 +471,8 @@ MarmotResult::ExpressionResult Parser::ParsePostfixChain(std::unique_ptr<MarmotE
 		MarmotResult::ExpressionResult(std::move(expression)),
 		[this]()
 		{
-			return Check(Token::Name::LEFT_PAREN, 0) || Check(Token::Name::SINGLE_DOT, 0) || Check(Token::Name::LEFT_BRACKET, 0);
+			return CheckCallOpening() || Check(Token::Name::SINGLE_DOT, 0)
+				|| (Check(Token::Name::LEFT_BRACKET, 0) && Previous().m_end_line == Peek(0).m_line);
 		},
 		[this](std::unique_ptr<MarmotExpression>&& value) -> MarmotResult::ExpressionResult
 		{
@@ -723,7 +724,7 @@ MarmotResult::ExpressionResult Parser::ParsePrimary()
 								return FinishNamedConstruct(std::move(constructor_token), std::move(constructor.m_type));
 							}
 
-							if (!Check(Token::Name::LEFT_PAREN, 0))
+							if (!CheckCallOpening())
 							{
 								return MarmotCompiler::Failure
 								(

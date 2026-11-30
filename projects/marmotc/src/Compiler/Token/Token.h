@@ -24,6 +24,7 @@ struct Token
 	std::string m_lexeme;
 	Name m_token_name;
 	int m_line;
+	int m_end_line = m_line;
 	MarmotCompiler::Optional<int> m_column = MarmotCompiler::None;
 	MarmotCompiler::Optional<size_t> m_source_length = MarmotCompiler::None;
 
@@ -36,6 +37,7 @@ struct Token
 	static std::string_view Spelling(Name token_name);
 	static MarmotCompiler::Optional<Name> KeywordName(std::string_view spelling);
 	static bool IsKeyword(Name token_name);
+	static bool ContinuesCall(const Token& callee_end, const Token& open, const Token& next);
 
 	bool IsDiscard() const { return m_token_name == Name::IDENTIFIER_LITERAL && m_lexeme == "_"; }
 };

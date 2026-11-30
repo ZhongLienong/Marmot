@@ -63,10 +63,9 @@ public:
 
 	struct ExpressionStatement
 	{
-		Token m_semicolon;
 		std::unique_ptr<MarmotExpression> m_expr;
 
-		ExpressionStatement(const Token& semicolon, std::unique_ptr<MarmotExpression>&& expr);
+		explicit ExpressionStatement(std::unique_ptr<MarmotExpression>&& expr);
 	};
 
 	struct VariableDefinition

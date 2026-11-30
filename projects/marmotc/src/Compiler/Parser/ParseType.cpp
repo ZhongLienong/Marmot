@@ -128,7 +128,8 @@ void Parser::PredeclareVariants(const std::shared_ptr<MarmotType>& union_type, i
 		m_state.m_scopes.front().m_union_constructors[member_name] = union_type;
 
 		cursor += 1;
-		if (tokens[static_cast<size_t>(cursor)].m_token_name == Token::Name::LEFT_PAREN)
+		if (tokens[cursor].m_token_name == Token::Name::LEFT_PAREN
+			&& Token::ContinuesCall(tokens[cursor - 1], tokens[cursor], tokens[cursor + 1]))
 		{
 			for (int depth = 0; ; cursor += 1)
 			{

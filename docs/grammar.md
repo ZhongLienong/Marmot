@@ -29,6 +29,9 @@ Whitespace separates tokens outside text literals. `\xNN` inserts one byte
 from two hexadecimal digits. `\u{...}` encodes a Unicode scalar value in
 UTF-8. Unknown and malformed escapes are lexer errors.
 
+A completed statement can end at a line break, at the end of the file, or
+with an explicit `;`. Use `;` between statements on the same line.
+
 **Keywords.** `alias` `as` `case` `class` `def` `deriving` `else` `export`
 `false` `fn` `for` `foreign` `if` `import` `in` `instance` `match` `module`
 `private` `public` `then` `true` `type` `use` `where` `with`
@@ -48,7 +51,8 @@ UTF-8. Unknown and malformed escapes are lexer errors.
 program      = module item* ;
 module       = 'module' moduleName ;
 item         = import | use | export | statement ;
-statement    = declaration | expression ';' ;
+statement    = declaration | expression end ;
+end          = ';' | lineBreak | endOfFile ;
 import       = 'import' '{' moduleName (',' moduleName)* ','? '}' ;
 use          = 'use' moduleName '.' '{' IDENTIFIER (',' IDENTIFIER)* ','? '}' ;
 export       = ('public' | 'private') 'export' '{' IDENTIFIER (',' IDENTIFIER)* ','? '}' ;
@@ -68,8 +72,9 @@ exported name as `Name::symbol`. Use `use` to bring the bare name into scope.
 ```
 declaration  = define | typeDecl | alias | class | instance | foreign ;
 
-define       = 'def' binder (':' type)? '=' expression ';'
-             | 'def' destructure '=' expression ';' ;
+define       = 'def' binder (':' type)? '=' expression declarationEnd
+             | 'def' destructure '=' expression declarationEnd ;
+declarationEnd = end | beforeClosingBrace ;
 binder       = IDENTIFIER | '_' ;
 bindingPattern = binder | destructure ;
 destructure  = '(' bindingPattern (',' bindingPattern)* ')'
@@ -79,7 +84,7 @@ bindingField = IDENTIFIER '=' bindingPattern ;
 
 typeName     = IDENTIFIER ;                                // starts with A-Z or '_'
 typeDecl     = 'type' typeName typeParams? constraints? '='
-               (record deriving? | variants deriving? | type) ';' ;
+               (record deriving? | variants deriving? | type) declarationEnd ;
 record       = '{' (field (',' field)* ','?)? '}' ;
 field        = IDENTIFIER ':' type ;
 variants     = variant ('|' variant)+ | '|' variant ('|' variant)* ;
@@ -89,22 +94,22 @@ deriving     = 'deriving' '(' IDENTIFIER (',' IDENTIFIER)* ','? ')' ;
              // or Transferable;
              // a union those, plus Map, Bind and Unwrap
 
-alias        = 'alias' typeName typeParams? '=' type ';' ;
+alias        = 'alias' typeName typeParams? '=' type declarationEnd ;
 
-class        = 'class' typeName typeParams '{' classMember* '}' ';' ;
-classMember  = classMethod | 'type' typeName ';' ;
+class        = 'class' typeName typeParams '{' classMember* '}' declarationEnd ;
+classMember  = classMethod | 'type' typeName declarationEnd ;
 classMethod  = IDENTIFIER ':' 'fn' '(' (typedParam (',' typedParam)* ','?)? ')'
-               '->' type ';' ;
+               '->' type declarationEnd ;
 typedParam   = IDENTIFIER ':' type ;
 
 instance     = 'instance' IDENTIFIER typeArgs constraints?
-               '{' instanceMember* '}' ';' ;
-instanceMember = instanceMethod | 'type' typeName '=' type ';' ;
+               '{' instanceMember* '}' declarationEnd ;
+instanceMember = instanceMethod | 'type' typeName '=' type declarationEnd ;
 instanceMethod = 'def' IDENTIFIER '=' 'fn' typeParams?
                  '(' (typedParam (',' typedParam)* ','?)? ')'
-                 '->' type '=>' expression ';' ;
+                 '->' type '=>' expression declarationEnd ;
 
-foreign      = 'foreign' TEXT IDENTIFIER ':' functionType ('from' TEXT)? ';' ;
+foreign      = 'foreign' TEXT IDENTIFIER ':' functionType ('from' TEXT)? declarationEnd ;
 
 typeParams   = '<' IDENTIFIER (',' IDENTIFIER)* ','? '>' ;
 typeArgs     = '<' type (',' type)* ','? '>' ;
@@ -160,6 +165,13 @@ qualifiedName = IDENTIFIER | moduleName '::' IDENTIFIER ('::' IDENTIFIER)? ;
 Control-flow constructs are expressions. A block's value is its final
 expression, or `Unit` when it ends with statements. A function returns the
 value of its body.
+
+A final expression followed by `}` supplies the block value even when the
+brace starts a new line. Write `;` after the expression to discard its value.
+Operators can continue expressions across lines, including a pipeline stage
+beginning with `|>`. An index's opening `[` follows its operand on the same
+line. A call's opening `(` either follows the callee on the same line or
+stands on a line by itself.
 
 Precedence, loosest first. Each level is left-associative unless noted.
 Different levels may be mixed without parentheses: `a + b * c` means
