@@ -39,6 +39,7 @@ TEST_CASE("A build plan resolves its paths against the plan's directory", "[plan
 		"version": 1,
 		"entry": "src/Main/Main.mmt",
 		"search_paths": ["lib"],
+		"module_roots": { "Vendor": "lib/../src" },
 		"native_libraries": [
 			{ "name": "native", "thread_safe": true, "checksum": "sha256:00" },
 			{ "name": "plain" }
@@ -49,6 +50,7 @@ TEST_CASE("A build plan resolves its paths against the plan's directory", "[plan
 	CHECK(plan->m_entry == MarmotCompiler::Optional<std::filesystem::path>(project.Path("src/Main/Main.mmt")));
 	REQUIRE(plan->m_inputs.SearchPaths().size() == 1u);
 	CHECK(plan->m_inputs.SearchPaths().front() == std::filesystem::weakly_canonical(project.Path("lib")));
+	CHECK(plan->m_inputs.ModuleRoots().at(ModuleName::Parse("Vendor").Value()) == std::filesystem::canonical(project.Path("src")));
 
 	REQUIRE(plan->m_inputs.NativeLibraryPolicies().size() == 2u);
 	const NativeLibraryPolicy& native = plan->m_inputs.NativeLibraryPolicies().at("native");

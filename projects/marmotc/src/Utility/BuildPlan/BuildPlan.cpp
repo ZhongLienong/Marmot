@@ -101,8 +101,8 @@ namespace
 		return search_paths;
 	}
 
-	FieldResult<CompilationInputs::ModuleLocations> ReadModuleLocations(
-		const JsonValue* value, std::string_view member, const std::filesystem::path& base_directory, bool roots)
+	FieldResult<CompilationInputs::ModuleLocations> ReadModuleRoots(
+		const JsonValue* value, const std::filesystem::path& base_directory)
 	{
 		CompilationInputs::ModuleLocations locations;
 		if (value == nullptr)
@@ -111,32 +111,29 @@ namespace
 		}
 		if (!value->IsObject())
 		{
-			return MarmotCompiler::Failure(std::format("{}: expected an object, found {}", member, value->KindName()));
+			return MarmotCompiler::Failure(std::format("module_roots: expected an object, found {}", value->KindName()));
 		}
 		for (const auto& [spelling, location] : value->AsObject())
 		{
-			const std::string where = std::format("{}.\"{}\"", member, spelling);
+			const std::string where = std::format("module_roots.\"{}\"", spelling);
 			MarmotCompiler::Optional<ModuleName> name = ModuleName::Parse(spelling);
-			if (!name.HasValue() || (roots && name->Namespace() != *name))
+			if (!name.HasValue() || name->Namespace() != *name)
 			{
-				return MarmotCompiler::Failure(std::format("{}: expected a {}", where, roots ? "namespace" : "module name"));
+				return MarmotCompiler::Failure(std::format("{}: expected a namespace", where));
 			}
 			FieldResult<std::string> text = RequireString(location, where);
 			if (!text.HasValue())
 			{
 				return MarmotCompiler::Failure(text.Error());
 			}
-			std::filesystem::path path = Resolve(base_directory, text.Value());
+			const std::filesystem::path path = Resolve(base_directory, text.Value());
 			std::error_code error;
-			if (roots && !std::filesystem::is_directory(path, error))
+			std::filesystem::path canonical = std::filesystem::canonical(path, error);
+			if (error || !std::filesystem::is_directory(canonical, error))
 			{
 				return MarmotCompiler::Failure(std::format("{}: not a directory: {}", where, path.string()));
 			}
-			if (!roots && path.extension() != ".mmt")
-			{
-				return MarmotCompiler::Failure(std::format("{}: expected an .mmt source path: {}", where, path.string()));
-			}
-			locations.emplace(std::move(name).Value(), std::move(path));
+			locations.emplace(std::move(name).Value(), std::move(canonical));
 		}
 		return locations;
 	}
@@ -281,7 +278,7 @@ namespace MarmotBuildPlan
 			return MarmotCompiler::Failure(search_paths.Error());
 		}
 
-		FieldResult<CompilationInputs::ModuleLocations> module_roots = ReadModuleLocations(root.Find("module_roots"), "module_roots", base_directory, true);
+		FieldResult<CompilationInputs::ModuleLocations> module_roots = ReadModuleRoots(root.Find("module_roots"), base_directory);
 		if (!module_roots.HasValue())
 		{
 			return MarmotCompiler::Failure(module_roots.Error());

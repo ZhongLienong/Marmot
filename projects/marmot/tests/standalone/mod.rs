@@ -6,6 +6,15 @@ fn executable_name(stem: &str) -> String {
     format!("{stem}{}", std::env::consts::EXE_SUFFIX)
 }
 
+fn default_executable_path(module: &str) -> String {
+    if cfg!(windows) {
+        executable_name(module)
+    } else {
+        let name = module.rsplit('/').next().unwrap();
+        format!("{module}/{name}")
+    }
+}
+
 fn launch(program: &Path, directory: &Path, args: &[&str]) -> Output {
     Command::new(program)
         .args(args)
@@ -62,16 +71,16 @@ fn standalone_defaults_to_the_entry_name_and_preserves_program_exit_codes() {
     let Some(compiler) = compiler() else { return };
     let project = Project::new("standalone-exit");
     project.write(
-        "Exit/Exit.mmt",
+        "Exit/Entry.mmt",
         "\nimport { System }\nSystem::Exit(7);\n",
     );
     succeeded(&marmot(
         &compiler,
         &project.0,
-        &["build", "Exit/Exit.mmt", "--executable"],
+        &["build", "Exit/Entry.mmt", "--executable"],
     ));
-    let program = project.path(&executable_name("Exit"));
-    std::fs::remove_file(project.path("Exit/Exit.mmt")).unwrap();
+    let program = project.path(&default_executable_path("Exit"));
+    std::fs::remove_file(project.path("Exit/Entry.mmt")).unwrap();
     let ran = launch(&program, &project.0, &[]);
     assert_eq!(ran.status.code(), Some(7));
 }
@@ -110,12 +119,12 @@ fn standalone_runtime_errors_keep_their_source_after_it_is_deleted() {
     succeeded(&marmot(
         &compiler,
         &project.0,
-        &["build", "Bad/Bad.mmt", "--executable"],
+        &["build", "Bad", "--executable"],
     ));
     let expected = marmot(&compiler, &project.0, &["run", "Bad/Bad.mmt"]);
     assert!(!expected.status.success());
     std::fs::remove_file(project.path("Bad/Bad.mmt")).unwrap();
-    let ran = launch(&project.path(&executable_name("Bad")), &project.0, &[]);
+    let ran = launch(&project.path(&default_executable_path("Bad")), &project.0, &[]);
     assert_eq!(ran.status.code(), expected.status.code());
     assert_eq!(ran.stdout, expected.stdout);
     assert!(text(&ran.stdout).contains("IO::PrintLine"));
@@ -259,7 +268,7 @@ fn executable_build_requires_a_runtime_that_supports_the_container() {
     );
     assert!(!failed.status.success());
     assert!(text(&failed.stderr).contains("does not support standalone format"));
-    assert!(!project.path(&executable_name("src/Main")).exists());
+    assert!(!project.path(&default_executable_path("src/Main")).exists());
     let failed_json = marmot(
         &compiler,
         &project.0,

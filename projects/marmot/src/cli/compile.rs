@@ -80,10 +80,17 @@ pub(super) fn execute(
     }
 
     if options.executable {
-        let output = options
-            .output
-            .clone()
-            .unwrap_or_else(|| module_directory.with_extension(std::env::consts::EXE_EXTENSION));
+        let extension = std::env::consts::EXE_EXTENSION;
+        let output = if let Some(output) = &options.output {
+            output.clone()
+        } else if extension.is_empty() {
+            let name = module_directory.file_name().ok_or_else(|| {
+                "use -o to name the executable for a root directory module".to_string()
+            })?;
+            module_directory.join(name)
+        } else {
+            module_directory.with_extension(extension)
+        };
         return standalone::build(command, compiler, &vm, &plan, &output, options.json);
     }
     if let Some(output) = &options.output {
