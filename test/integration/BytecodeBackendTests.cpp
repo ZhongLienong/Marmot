@@ -114,11 +114,11 @@ Print(Total(1) as Text);
 )",
 		definitions,
 		sum
-	));
+	), "WideFrame/Main.mmt");
 	REQUIRE(lowered.HasValue());
 
 	BytecodeModule bytecode = RequireBytecode(lowered.Value());
-	REQUIRE(bytecode.m_procedure_names[1u] == "Total@test");
+	REQUIRE(bytecode.m_procedure_names[1u] == "Total@WideFrame");
 	const BytecodeStream& total = bytecode.m_procedures[1u];
 	REQUIRE(total.ReadByteCode(0) == OpCode::PUSH_PLACEHOLDER);
 	CHECK(static_cast<int>(total.ReadByteCode(1)) == 255);
